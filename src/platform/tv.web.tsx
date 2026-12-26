@@ -4,26 +4,53 @@ import { View, type ViewProps } from 'react-native';
 
 export const isTV = !/phone/.test(location.search);
 
-export const FocusGroup = ({ blocked, trap, ...p }: ViewProps & { blocked?: boolean; trap?: boolean }) => (
-  <View {...p} {...({ dataSet: { ...(blocked ? { blocked: '1' } : {}), ...(trap ? { trap: '1' } : {}) } } as any)} />
-);
+const InGuide = React.createContext(false);
+const data = (d: object) => ({ dataSet: d }) as any;
+const targets = new WeakMap<Element, HTMLElement>();
+export function FocusGroup({ trap, target, ...p }: ViewProps & { trap?: boolean; target?: any }) {
+  const nested = React.useContext(InGuide);
+  const own = React.useRef<any>(null);
+  React.useEffect(() => { if (own.current) { if (target) targets.set(own.current, target); else targets.delete(own.current); } }, [target]);
+  if (trap) return <View {...p} {...data({ trap: '1' })} />;
+  if (nested) return <View {...p} />;
+  return <InGuide.Provider value={true}><View ref={own} {...p} {...data({ guide: '1' })} /></InGuide.Provider>;
+}
+export const FocusLayer = ({ on, ...p }: ViewProps & { on: boolean }) => <View {...p} {...data(on ? {} : { blocked: '1' })} />;
 
 const KEYS: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select' };
 const subs = new Set<(k: string, up: boolean) => void>();
 
+const memory = new WeakMap<Element, HTMLElement>();
+const usable = (e: Element) => (e.matches('[tabindex="0"],input')) && (e as HTMLElement).offsetWidth > 0 && !(e as any).disabled && e.getAttribute('aria-disabled') !== 'true';
+const inside = (root: Element) => (Array.from(root.querySelectorAll('[tabindex="0"],input')) as HTMLElement[]).filter((e) => usable(e) && !e.closest('[data-blocked]'));
+
+/** Isto pravilo kao ReactViewGroup.addFocusables na Androidu: skupina bez fokusa nudi samo sebe. */
+function collect(node: Element, own: Element | null | undefined, out: HTMLElement[]) {
+  if (node.matches('[data-blocked]')) return;
+  if (node.matches('[data-guide]') && node !== own) { if (inside(node).length) out.push(node as HTMLElement); return; }
+  if (usable(node)) out.push(node as HTMLElement);
+  for (const c of Array.from(node.children)) collect(c, own, out);
+}
+function enter(e: HTMLElement) {
+  if (!e.matches('[data-guide]')) return e.focus();
+  const m = targets.get(e) ?? memory.get(e);
+  (m?.isConnected && m.offsetWidth ? m : inside(e)[0])?.focus();
+}
+document.addEventListener('focusin', (e) => { const g = (e.target as HTMLElement).closest('[data-guide]'); if (g) memory.set(g, e.target as HTMLElement); });
+
 function move(dir: string) {
   const cur = document.activeElement as HTMLElement | null;
-  const traps = document.querySelectorAll('[data-trap]');
-  const root: ParentNode = traps.length ? traps[traps.length - 1] : document;
-  const all = ((Array.from(root.querySelectorAll('[tabindex="0"],input')) as HTMLElement[])).filter((e) => e.offsetParent && !e.closest('[data-blocked]') && getComputedStyle(e).visibility !== 'hidden');
-  if (!cur || cur === document.body || !all.includes(cur)) return all[0]?.focus();
+  const trap = cur?.closest('[data-trap]');
+  const all: HTMLElement[] = [];
+  collect(trap ?? document.body, cur?.closest('[data-guide]'), all);
+  if (!cur || cur === document.body) { if (all[0]) enter(all[0]); return; }
   const a = cur.getBoundingClientRect();
   const acx = a.left + a.width / 2;
   const acy = a.top + a.height / 2;
   let best: HTMLElement | null = null;
   let score = Infinity;
   for (const e of all) {
-    if (e === cur) continue;
+    if (e === cur || e.contains(cur)) continue;
     const b = e.getBoundingClientRect();
     const cx = b.left + b.width / 2;
     const cy = b.top + b.height / 2;
@@ -35,7 +62,7 @@ function move(dir: string) {
     const s = Math.max(ahead, 0) + side * 3 + (h ? Math.abs(cy - acy) : Math.abs(cx - acx)) * 0.05;
     if (s < score) { score = s; best = e; }
   }
-  best?.focus();
+  if (best) enter(best);
 }
 window.addEventListener('keydown', (e) => {
   const k = KEYS[e.key];

@@ -1,19 +1,29 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { Platform, TVFocusGuideView, useTVEventHandler, View, type ViewProps } from 'react-native';
 
 export const isTV = Platform.isTV;
 
-/** Grupa koja pamti zadnji fokusirani element (daljinski se vraća na isto mjesto). */
-export function FocusGroup({ blocked, trap, ...props }: ViewProps & { blocked?: boolean; trap?: boolean }) {
+const InGuide = createContext(false);
+const NONE: any[] = [];
+
+/**
+ * Skupina gumba koja pamti zadnji odabrani (daljinski se vraća na isto mjesto).
+ * S target se uvijek ulazi na taj gumb, npr. na trenutačno odabranu grupu.
+ * Na Androidu se takve skupine NE SMIJU gnijezditi: vanjska tada sakrije sve ostalo i strelice prestanu raditi.
+ * Zato unutarnja skupina automatski postaje običan okvir, a za cijele ekrane služi FocusLayer.
+ */
+export function FocusGroup({ trap, target, ...props }: ViewProps & { trap?: boolean; target?: any }) {
+  const nested = useContext(InGuide);
   if (!isTV) return <View {...props} />;
-  return (
-    <TVFocusGuideView
-      {...props}
-      autoFocus={!blocked}
-      focusable={!blocked}
-      trapFocusUp={trap} trapFocusDown={trap} trapFocusLeft={trap} trapFocusRight={trap}
-    />
-  );
+  if (trap) return <TVFocusGuideView {...props} trapFocusUp trapFocusDown trapFocusLeft trapFocusRight />;
+  if (nested) return <View {...props} />;
+  return <InGuide.Provider value={true}><TVFocusGuideView {...props} autoFocus destinations={target ? [target] : NONE} /></InGuide.Provider>;
+}
+
+/** Cijeli ekran ili sloj; kad nije aktivan, daljinski ne može ući u njega */
+export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
+  if (!isTV) return <View {...props} />;
+  return <TVFocusGuideView {...props} focusable={on} />;
 }
 
 /** Tipke daljinskog. `up` je true kad je tipka otpuštena (Android šalje i pritisak i otpuštanje). */

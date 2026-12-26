@@ -37,6 +37,8 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
   const favs = useStore((s) => s.favChannels[cfg.id]);
   const [cat, setCat] = useState<string>(() => (getState().favChannels[cfg.id]?.length ? '*fav' : '*'));
   const [focus, setFocus] = useState<Channel>();
+  const [sel, setSel] = useState<any>(null);
+  const [begin, setBegin] = useState<{ id: string; cat: string }>();
   const [playing, setPlaying] = useState<Channel>();
   const now = useNow();
   const t0 = Math.floor(now / 1800e3) * 1800e3;
@@ -75,9 +77,12 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
     const last = allowed.find((c) => c.id === getState().lastChannel[cfg.id]);
     setPlaying(last);
     setFocus(last ?? allowed[0]);
+    const at = last && list.includes(last) ? last : list[0];
+    if (at) setBegin({ id: at.id, cat });
     if (last && !opened && active && getState().settings.startLast) nav.push({ name: 'live', channels: allowed, index: allowed.indexOf(last), provider, listId: cfg.id });
     opened = true;
   }, [q.data]);
+  useEffect(() => { if (begin && begin.cat !== cat) setBegin(undefined); }, [cat]); // početni fokus vrijedi samo jednom
   // ponovno zaključavanje mora ugasiti i pregled zaključanog kanala
   useEffect(() => { if (playing && !allowed.includes(playing)) setPlaying(undefined); if (allowed.length && (!focus || !allowed.includes(focus))) setFocus(allowed[0]); }, [allowed]);
 
@@ -99,9 +104,9 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
   const rows = (
     <FocusGroup style={{ flex: 1 }}>
       {catLocked ? <LockedGroup key={cat} /> : list.length ? (
-        <FlatList key={cat} data={list} keyExtractor={(c, i) => c.id + i} getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+        <FlatList key={cat + (begin?.cat === cat ? '!' : '')} data={list} initialScrollIndex={begin?.cat === cat ? Math.max(0, Math.min(list.length - 1, list.findIndex((c) => c.id === begin.id) - 3)) : 0} keyExtractor={(c, i) => c.id + i} getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
           initialNumToRender={10} maxToRenderPerBatch={10} windowSize={5} removeClippedSubviews={false}
-          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
+          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} first={begin?.id === item.id && begin.cat === cat} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
       ) : <Empty icon="star-border" title={cat === '*fav' ? 'Još nemaš favorite' : cat === '*rec' ? 'Još nisi ništa gledao' : 'Grupa je prazna'} text={cat === '*fav' ? 'Na kanalu drži tipku OK i odaberi U favorite.' : undefined} />}
     </FocusGroup>
   );
@@ -139,9 +144,9 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
         {Array.from({ length: st.guideHours * 2 }, (_, n) => <Text key={n} style={{ width: gridW / (st.guideHours * 2), color: C.faint, fontSize: 11 }}>{time(t0 + n * 1800e3)}</Text>)}
       </View>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <FocusGroup style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
+        <FocusGroup target={sel} style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
           <FlatList data={groups} keyExtractor={(g) => g.id} showsVerticalScrollIndicator={false} renderItem={({ item: g }) => (
-            <Press onPress={() => setCat(g.id)} onFocus={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
+            <Press viewRef={cat === g.id ? setSel : undefined} onPress={() => setCat(g.id)} onFocus={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
               {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : cat === g.id ? C.ember : C.dim, fontSize: 13, fontWeight: cat === g.id ? '700' : '500' }}>{g.locked ? '🔒 ' : ''}{g.name}</Text>}
             </Press>
           )} />
@@ -187,14 +192,14 @@ function Preview({ ch, provider }: { ch: Channel; provider: TvProvider }) {
   );
 }
 
-const ChannelRow = memo(function ChannelRow({ ch, t0, now, provider, listId, gridW, playing, fav, onPress, onFav, onFocus, row, span, numbers, logos }: {
-  row: number; span: number; numbers: boolean; logos: boolean;
+const ChannelRow = memo(function ChannelRow({ ch, t0, now, provider, listId, gridW, playing, fav, onPress, onFav, onFocus, first, row, span, numbers, logos }: {
+  first: boolean;  row: number; span: number; numbers: boolean; logos: boolean;
   ch: Channel; t0: number; now: number; provider: TvProvider; listId: string; gridW: number; playing: boolean; fav: boolean; onPress: (c: Channel) => void; onFav: (c: Channel) => void; onFocus: (c: Channel) => void;
 }) {
   const epg = useEpg(listId, provider, ch);
   const cur = nowPlaying(epg, now);
   return (
-    <Press onPress={() => onPress(ch)} onLongPress={() => onFav(ch)} onFocus={() => onFocus(ch)} label={ch.name} style={{ height: row, flexDirection: 'row', paddingBottom: 3 }}>
+    <Press autoFocus={first} onPress={() => onPress(ch)} onLongPress={() => onFav(ch)} onFocus={() => onFocus(ch)} label={ch.name} style={{ height: row, flexDirection: 'row', paddingBottom: 3 }}>
       {(f) => (
         <>
           <View style={{ width: gridW ? (numbers ? 192 : 162) : undefined, flex: gridW ? undefined : 1, marginRight: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 6, backgroundColor: f ? C.focus : C.panel }}>

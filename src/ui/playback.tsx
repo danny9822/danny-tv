@@ -4,6 +4,7 @@ import { Text } from './Text';
 import { useKeepAwake } from 'expo-keep-awake';
 import { getState, setState, useStore } from '../lib/store';
 import type { Playable } from '../lib/types';
+import { useReturnFocus } from '../platform/focus';
 import { FocusGroup } from '../platform/tv';
 import { useBack } from './back';
 import { Engine, HAS_EXO } from './Engine';
@@ -96,6 +97,7 @@ export const KeepAwake = () => { useKeepAwake(); return null; };
 export type Option = { key: string; label: string; note?: string; on?: boolean; icon?: IconName; act: () => void };
 /** Bočni izbornik u playeru (titlovi, zvuk, player) */
 export function SidePanel({ title, groups, onClose }: { title: string; groups: { title?: string; items: Option[] }[]; onClose: () => void }) {
+  useReturnFocus();
   useBack(() => { onClose(); return true; });
   let focusedOne = false;
   const hasOn = groups.some((g) => g.items.some((i) => i.on));

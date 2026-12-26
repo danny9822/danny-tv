@@ -4,7 +4,8 @@ import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
 import { lock, setAsleep, session, useSession } from './src/lib/session';
 import { getState, hydrate, save, useStore } from './src/lib/store';
-import { FocusGroup, isTV } from './src/platform/tv';
+import { FocusMemoryCtx, useLayerFocus } from './src/platform/focus';
+import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
 import { RecordingsScreen } from './src/screens/Recordings';
@@ -94,7 +95,7 @@ export default function App() {
         <Layer on={home && !asleep}>
           <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
             <Menu tab={tab} onTab={setTab} phone={phone} />
-            <FocusGroup key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></FocusGroup>
+            <View key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></View>
           </View>
         </Layer>
         {home && !asleep ? <UpdateCard /> : null}
@@ -112,9 +113,14 @@ const Splash = () => (
     <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
   </View>
 );
-const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
-  <FocusGroup blocked={!on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusGroup>
-);
+function Layer({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const mem = useLayerFocus(on);
+  return (
+    <FocusMemoryCtx.Provider value={mem}>
+      <FocusLayer on={on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusLayer>
+    </FocusMemoryCtx.Provider>
+  );
+}
 
 function TabView({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab) {
@@ -145,6 +151,7 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
 }
 
 function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone: boolean }) {
+  const [sel, setSel] = useState<any>(null);
   const [count, setCount] = useState(0);
   const hidden = useStore((s) => s.settings.hiddenTabs);
   const fresh = !!useUpdate().next;
@@ -164,9 +171,9 @@ function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone:
   }
   return (
     <View style={{ width: 60, zIndex: 10 }}>
-      <FocusGroup style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
+      <FocusGroup target={sel} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
         {tabs.map((t) => (
-          <Press key={t.id} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
+          <Press key={t.id} viewRef={tab === t.id ? setSel : undefined} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
             style={(f) => ({ height: 42, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 8, backgroundColor: f ? C.focus : 'transparent' })}>
             {(f) => <><Icon name={t.icon} size={22} color={f ? C.onFocus : tab === t.id ? C.ember : C.dim} />{fresh && t.id === 'settings' ? <View style={{ position: 'absolute', left: 28, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.ember }} /> : null}{open ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 14, fontWeight: '600' }}>{TAB_NAMES[t.id]}</Text> : null}</>}
           </Press>

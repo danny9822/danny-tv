@@ -77,6 +77,7 @@ export function SettingsScreen() {
 function Pages() {
   const { phone } = useLayout();
   const [p, setP] = useState(page);
+  const [sel, setSel] = useState<any>(null);
   const go = (id: string) => { page = id; last = ''; setP(id); };
   const cur = PAGES.find((x) => x.id === p) ?? PAGES[0];
   const body = <ScrollView key={p} contentContainerStyle={{ padding: phone ? 14 : 20, paddingBottom: 60 }}>{cur.el()}</ScrollView>;
@@ -85,16 +86,16 @@ function Pages() {
   }
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
-      <FocusGroup style={{ width: 208, paddingHorizontal: 10, paddingTop: 20 }}>
+      <FocusGroup target={sel} style={{ width: 208, paddingHorizontal: 10, paddingTop: 20 }}>
         <ScrollView showsVerticalScrollIndicator={false}>
           {PAGES.map((x) => (
-            <Press key={x.id} label={x.title} autoFocus={!last && x.id === p} onPress={() => go(x.id)} style={(f) => ({ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 8, marginBottom: 2, backgroundColor: f ? C.focus : x.id === p ? C.raised : 'transparent' })}>
+            <Press key={x.id} viewRef={x.id === p ? setSel : undefined} label={x.title} autoFocus={!last && x.id === p} onPress={() => go(x.id)} style={(f) => ({ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 8, marginBottom: 2, backgroundColor: f ? C.focus : x.id === p ? C.raised : 'transparent' })}>
               {(f) => <><Icon name={x.icon} size={18} color={f ? C.onFocus : x.id === p ? C.ember : C.dim} /><Text numberOfLines={1} style={{ flex: 1, color: f ? C.onFocus : x.id === p ? C.text : C.dim, fontSize: 13, fontWeight: '600' }}>{x.title}</Text></>}
             </Press>
           ))}
         </ScrollView>
       </FocusGroup>
-      <FocusGroup style={{ flex: 1 }}>{body}</FocusGroup>
+      <View style={{ flex: 1 }}>{body}</View>
     </View>
   );
 }

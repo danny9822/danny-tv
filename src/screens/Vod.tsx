@@ -27,6 +27,7 @@ function Library({ cfg, provider }: { cfg: ListConfig; provider: TvProvider }) {
   const [kind, setKind] = useState<'movie' | 'series'>('movie');
   const favs = useStore((s) => s.favVod[cfg.id]);
   const cats = useAsync(async () => { await provider.connect(); return kind === 'movie' ? provider.vodCategories() : provider.seriesCategories(); }, [provider, kind]);
+  const [sel, setSel] = useState<any>(null);
   const [cat, setCat] = useState<string>();
   const prefs = useStore((s) => s.listPrefs[cfg.id]);
   const access = useAccess();
@@ -58,9 +59,9 @@ function Library({ cfg, provider }: { cfg: ListConfig; provider: TvProvider }) {
     <View style={{ flex: 1, flexDirection: 'row', paddingTop: 18 }}>
       <View style={{ width: 200, paddingHorizontal: 10 }}>
         {tabs}
-        <FocusGroup style={{ flex: 1 }}>
+        <FocusGroup target={sel} style={{ flex: 1 }}>
           <FlatList data={groups} keyExtractor={(g) => g.id} showsVerticalScrollIndicator={false} renderItem={({ item: g }) => (
-            <Press onPress={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : g.id === cat ? C.raised : 'transparent' })}>
+            <Press viewRef={cat === g.id ? setSel : undefined} onPress={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : g.id === cat ? C.raised : 'transparent' })}>
               {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : g.id === cat ? C.ember : C.dim, fontSize: 13, fontWeight: g.id === cat ? '700' : '500' }}>{lockedIds.has(g.id) ? '🔒 ' : ''}{g.name}</Text>}
             </Press>
           )} />
