@@ -31,7 +31,7 @@ export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabl
       {...({ hasTVPreferredFocus: autoFocus, ...(autoFocus && !isNative ? { autoFocus: true } : {}) } as any)}
       onPress={onPress}
       onLongPress={onLongPress}
-      onFocus={() => { setF(true); if ((build as any).debug) console.log(`FOKUS[${label ?? ''}]`); mem.last = ref; anywhere.last = ref; onFocus?.(); }}
+      onFocus={() => { setF(true); if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined); mem.last = ref; anywhere.last = ref; onFocus?.(); }}
       onBlur={() => { setF(false); onBlur?.(); }}
       style={({ pressed }) => [{ outlineWidth: 0 } as any, typeof style === 'function' ? style(f && isTV) : style, pressed && { opacity: 0.75 }]}
     >

@@ -1,6 +1,7 @@
 name: Proba na Android TV emulatoru
 on:
   push: { branches: ["proba/**"] }
+permissions: { contents: write }
 jobs:
   tv:
     runs-on: ubuntu-latest
@@ -14,7 +15,7 @@ jobs:
       - run: npm ci
       - name: Probna verzija za emulator
         run: |
-          node -e "const f='app.json',j=require('./'+f);const p=j.expo.plugins.find(x=>x[0]==='expo-build-properties')[1].android;p.buildArchs=['x86'];delete p.packagingOptions.exclude;require('fs').writeFileSync(f,JSON.stringify(j));require('fs').writeFileSync('src/build.json',JSON.stringify({repo:'',debug:true}))"
+          node -e "const f='app.json',j=require('./'+f);const p=j.expo.plugins.find(x=>x[0]==='expo-build-properties')[1].android;p.buildArchs=['x86'];delete p.packagingOptions.exclude;require('fs').writeFileSync(f,JSON.stringify(j));require('fs').writeFileSync('src/build.json',JSON.stringify({repo:'',debug:'http://10.0.2.2:9911'}))"
           npx expo prebuild -p android --clean --no-install
           cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
         env: { EXPO_TV: "1", CI: "1" }
@@ -31,7 +32,11 @@ jobs:
           profile: tv_1080p
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 tests/tv.py
-      - uses: actions/upload-artifact@v4
+          script: timeout 900 python3 tests/tv.py; adb emu kill || true
+        timeout-minutes: 25
+      - name: Slike u granu proba-slike
         if: always()
-        with: { name: tv, path: tv-out }
+        run: |
+          cd tv-out && for f in *.png; do ffmpeg -loglevel error -y -i "$f" -vf scale=960:-1 -q:v 5 "${f%.png}.jpg" && rm "$f"; done
+          git init -q && git checkout -qb proba-slike && git add -A && git -c user.name=proba -c user.email=proba@example.com commit -qm slike
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" proba-slike

@@ -16,10 +16,8 @@ def shot(n):
     global shots
     shots += 1
     open(f'{OUT}/{shots:02d}_{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p'))
-def log(): return adb('logcat', '-d', '-s', 'ReactNativeJS:*').decode(errors='replace')
 def focus():
-    m = re.findall(r'FOKUS\[(.*?)\]', log())
-    return m[-1] if m else ''
+    return urllib.request.urlopen('http://127.0.0.1:9911/fokus').read().decode()
 def alive(): return bool(sh(f'pidof {PKG}').strip())
 def check(name, ok, info=''):
     print(('OK   ' if ok else 'PAD  ') + name, info, flush=True)
@@ -33,7 +31,7 @@ def go(direction, want, steps=12):
 def texts():
     sh('uiautomator dump /sdcard/u.xml'); return adb('exec-out', 'cat', '/sdcard/u.xml').decode(errors='replace')
 
-mock = subprocess.Popen(['npx', 'tsx', 'tests/mock.ts', '/tmp/v.mp4'])
+mock = subprocess.Popen(['npx', 'tsx', 'tests/mock.ts', '/tmp/v.mp4'], start_new_session=True)
 time.sleep(4)
 try:
     print(adb('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'))
@@ -81,7 +79,7 @@ try:
     key('DPAD_CENTER'); time.sleep(5); shot('pregled'); check('pregled ne ruši', alive())
     key('DPAD_CENTER'); time.sleep(5); shot('kanal')
     check('cijeli ekran', focus() == 'Kanal', focus())
-    n = log().count('FOKUS'); key('DPAD_UP'); time.sleep(4); shot('zap')
+    key('DPAD_UP'); time.sleep(4); shot('zap')
     key('DPAD_CENTER'); check('izbornik kanala', focus() == 'Kanali', focus()); shot('izbornik')
     check('izbornik: do Zvuk i slika', go('DPAD_RIGHT', 'Zvuk i slika', 9), focus()); key('DPAD_CENTER'); time.sleep(1); shot('zvuk')
     check('player VLC', go('DPAD_DOWN', 'VLC', 9), focus()); key('DPAD_CENTER'); time.sleep(8); key('BACK'); time.sleep(2); shot('vlc'); check('VLC ne ruši', alive())
@@ -106,7 +104,7 @@ try:
     key('DPAD_RIGHT'); a = focus(); key('DPAD_DOWN'); check('videoteka: omoti', focus() != a, f'{a} -> {focus()}')
     check('na kraju još radi', alive())
 finally:
-    mock.kill()
+    import signal; os.killpg(mock.pid, signal.SIGKILL)
     l = adb('logcat', '-d').decode(errors='replace')
     open(f'{OUT}/logcat.txt', 'w').write(l)
     for x in re.findall(r'.*(?:FATAL EXCEPTION|AndroidRuntime|ReactNativeJS: .*Error).*', l)[:25]: print(x)
