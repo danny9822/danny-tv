@@ -6,11 +6,14 @@ export const isTV = !/phone/.test(location.search);
 
 const InGuide = React.createContext(false);
 const data = (d: object) => ({ dataSet: d }) as any;
-export function FocusGroup({ trap, ...p }: ViewProps & { trap?: boolean }) {
+const targets = new WeakMap<Element, HTMLElement>();
+export function FocusGroup({ trap, target, ...p }: ViewProps & { trap?: boolean; target?: any }) {
   const nested = React.useContext(InGuide);
+  const own = React.useRef<any>(null);
+  React.useEffect(() => { if (own.current) { if (target) targets.set(own.current, target); else targets.delete(own.current); } }, [target]);
   if (trap) return <View {...p} {...data({ trap: '1' })} />;
   if (nested) return <View {...p} />;
-  return <InGuide.Provider value={true}><View {...p} {...data({ guide: '1' })} /></InGuide.Provider>;
+  return <InGuide.Provider value={true}><View ref={own} {...p} {...data({ guide: '1' })} /></InGuide.Provider>;
 }
 export const FocusLayer = ({ on, ...p }: ViewProps & { on: boolean }) => <View {...p} {...data(on ? {} : { blocked: '1' })} />;
 
@@ -30,7 +33,7 @@ function collect(node: Element, own: Element | null | undefined, out: HTMLElemen
 }
 function enter(e: HTMLElement) {
   if (!e.matches('[data-guide]')) return e.focus();
-  const m = memory.get(e);
+  const m = targets.get(e) ?? memory.get(e);
   (m?.isConnected && m.offsetWidth ? m : inside(e)[0])?.focus();
 }
 document.addEventListener('focusin', (e) => { const g = (e.target as HTMLElement).closest('[data-guide]'); if (g) memory.set(g, e.target as HTMLElement); });

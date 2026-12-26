@@ -4,18 +4,20 @@ import { Platform, TVFocusGuideView, useTVEventHandler, View, type ViewProps } f
 export const isTV = Platform.isTV;
 
 const InGuide = createContext(false);
+const NONE: any[] = [];
 
 /**
  * Skupina gumba koja pamti zadnji odabrani (daljinski se vraća na isto mjesto).
+ * S target se uvijek ulazi na taj gumb, npr. na trenutačno odabranu grupu.
  * Na Androidu se takve skupine NE SMIJU gnijezditi: vanjska tada sakrije sve ostalo i strelice prestanu raditi.
  * Zato unutarnja skupina automatski postaje običan okvir, a za cijele ekrane služi FocusLayer.
  */
-export function FocusGroup({ trap, ...props }: ViewProps & { trap?: boolean }) {
+export function FocusGroup({ trap, target, ...props }: ViewProps & { trap?: boolean; target?: any }) {
   const nested = useContext(InGuide);
   if (!isTV) return <View {...props} />;
   if (trap) return <TVFocusGuideView {...props} trapFocusUp trapFocusDown trapFocusLeft trapFocusRight />;
   if (nested) return <View {...props} />;
-  return <InGuide.Provider value={true}><TVFocusGuideView {...props} autoFocus /></InGuide.Provider>;
+  return <InGuide.Provider value={true}><TVFocusGuideView {...props} autoFocus destinations={target ? [target] : NONE} /></InGuide.Provider>;
 }
 
 /** Cijeli ekran ili sloj; kad nije aktivan, daljinski ne može ući u njega */

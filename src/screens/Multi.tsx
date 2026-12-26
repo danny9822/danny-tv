@@ -100,14 +100,15 @@ function Picker({ channels, provider, listId, taken, onPick, onClose }: { channe
   const favs = getState().favChannels[listId] ?? [];
   const has = new Set(channels.map((c) => c.categoryId));
   const groups = [...(favs.length ? [{ id: '*fav', name: 'Favoriti' }] : []), { id: '*', name: 'Svi kanali' }, ...arrange(q.data ?? [], prefs, 'live').filter((g) => has.has(g.id) && !groupLocked(prefs, 'live', g, access))];
+  const [sel, setSel] = useState<any>(null);
   const [g, setG] = useState(groups[0].id);
   const list = channels.filter((c) => !taken.includes(c.id) && (g === '*' || (g === '*fav' ? favs.includes(c.id) : c.categoryId === g)));
   return (
     <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
       <Press style={{ flex: 1 }} label="Zatvori izbor" onPress={onClose} />
       <FocusGroup trap style={{ width: 520, maxWidth: '94%', flexDirection: 'row', backgroundColor: C.panel, paddingTop: isTV ? 16 : 54, paddingHorizontal: 10, gap: 8 }}>
-        <FocusGroup style={{ width: 170 }}><FlatList data={groups} keyExtractor={(x) => x.id} renderItem={({ item: x }) => (
-          <Press label={x.name} onPress={() => setG(x.id)} onFocus={() => setG(x.id)} style={(f) => ({ height: 36, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : g === x.id ? C.raised : 'transparent' })}>
+        <FocusGroup target={sel} style={{ width: 170 }}><FlatList data={groups} keyExtractor={(x) => x.id} renderItem={({ item: x }) => (
+          <Press viewRef={g === x.id ? setSel : undefined} label={x.name} onPress={() => setG(x.id)} onFocus={() => setG(x.id)} style={(f) => ({ height: 36, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : g === x.id ? C.raised : 'transparent' })}>
             {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : g === x.id ? C.ember : C.dim, fontSize: 13, fontWeight: '600' }}>{x.name}</Text>}
           </Press>
         )} /></FocusGroup>

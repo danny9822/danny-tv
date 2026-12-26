@@ -12,15 +12,15 @@ export type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 export const Icon = ({ name, size = 18, color = C.text }: { name: IconName; size?: number; color?: string }) => <MaterialIcons name={name} size={size} color={color} />;
 
 type PressProps = {
-  onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; disabled?: boolean; label?: string;
+  onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; disabled?: boolean; label?: string; viewRef?: (el: any) => void;
   style?: ViewStyle | ((focused: boolean) => any); children?: React.ReactNode | ((focused: boolean) => React.ReactNode);
 };
-export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabled, label, style, children }: PressProps) {
+export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabled, label, viewRef, style, children }: PressProps) {
   const [f, setF] = useState(false);
   const mem = useFocusMemory();
   const ref = useRef<any>(null);
   useEffect(() => { if (autoFocus) mem.preferred = ref; }, [autoFocus]);
-  const attach = useCallback((el: any) => { ref.current = el; if (el && autoFocus && !isNative) focusOnMount(el); }, [autoFocus]);
+  const attach = useCallback((el: any) => { ref.current = el; viewRef?.(el); if (el && autoFocus && !isNative) focusOnMount(el); }, [autoFocus, viewRef]);
   return (
     <Pressable
       ref={attach}

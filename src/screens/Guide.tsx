@@ -37,6 +37,7 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
   const favs = useStore((s) => s.favChannels[cfg.id]);
   const [cat, setCat] = useState<string>(() => (getState().favChannels[cfg.id]?.length ? '*fav' : '*'));
   const [focus, setFocus] = useState<Channel>();
+  const [sel, setSel] = useState<any>(null);
   const [begin, setBegin] = useState<{ id: string; cat: string }>();
   const [playing, setPlaying] = useState<Channel>();
   const now = useNow();
@@ -143,9 +144,9 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
         {Array.from({ length: st.guideHours * 2 }, (_, n) => <Text key={n} style={{ width: gridW / (st.guideHours * 2), color: C.faint, fontSize: 11 }}>{time(t0 + n * 1800e3)}</Text>)}
       </View>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <FocusGroup style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
+        <FocusGroup target={sel} style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
           <FlatList data={groups} keyExtractor={(g) => g.id} showsVerticalScrollIndicator={false} renderItem={({ item: g }) => (
-            <Press onPress={() => setCat(g.id)} onFocus={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
+            <Press viewRef={cat === g.id ? setSel : undefined} onPress={() => setCat(g.id)} onFocus={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
               {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : cat === g.id ? C.ember : C.dim, fontSize: 13, fontWeight: cat === g.id ? '700' : '500' }}>{g.locked ? '🔒 ' : ''}{g.name}</Text>}
             </Press>
           )} />

@@ -151,6 +151,7 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
 }
 
 function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone: boolean }) {
+  const [sel, setSel] = useState<any>(null);
   const [count, setCount] = useState(0);
   const hidden = useStore((s) => s.settings.hiddenTabs);
   const fresh = !!useUpdate().next;
@@ -170,9 +171,9 @@ function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone:
   }
   return (
     <View style={{ width: 60, zIndex: 10 }}>
-      <FocusGroup style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
+      <FocusGroup target={sel} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
         {tabs.map((t) => (
-          <Press key={t.id} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
+          <Press key={t.id} viewRef={tab === t.id ? setSel : undefined} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
             style={(f) => ({ height: 42, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 8, backgroundColor: f ? C.focus : 'transparent' })}>
             {(f) => <><Icon name={t.icon} size={22} color={f ? C.onFocus : tab === t.id ? C.ember : C.dim} />{fresh && t.id === 'settings' ? <View style={{ position: 'absolute', left: 28, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.ember }} /> : null}{open ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 14, fontWeight: '600' }}>{TAB_NAMES[t.id]}</Text> : null}</>}
           </Press>
