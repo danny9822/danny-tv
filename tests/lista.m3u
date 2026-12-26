@@ -1,0 +1,12 @@
+#EXTM3U url-tvg="{O}/epg.xml.gz"
+#EXTINF:-1 tvg-id="jedan.hr" tvg-logo="{O}/img/l/1/Jedan" group-title="Hrvatska",Kanal Jedan, HD
+#EXTVLCOPT:http-user-agent=Poseban/1
+{O}/tv/1.m3u8
+#EXTINF:-1 group-title="Hrvatska",Kanal Dva
+{O}/tv/2.ts|Referer=http%3A%2F%2Fa.hr
+#EXTINF:-1 group-title="Filmovi",Tihi otok
+{O}/f/otok.mkv
+#EXTINF:-1 group-title="Serije",Stara kovačnica S01 E02
+{O}/s/2.mkv
+#EXTINF:-1 group-title="Serije",Stara kovačnica S01 E01 Početak
+{O}/s/1.mkv

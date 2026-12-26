@@ -1,0 +1,168 @@
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import React, { useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Text } from './Text';
+import { getState } from '../lib/store';
+import { FocusGroup, isTV } from '../platform/tv';
+import { C } from './theme';
+
+export type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
+export const Icon = ({ name, size = 18, color = C.text }: { name: IconName; size?: number; color?: string }) => <MaterialIcons name={name} size={size} color={color} />;
+
+type PressProps = {
+  onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; disabled?: boolean; label?: string;
+  style?: ViewStyle | ((focused: boolean) => any); children?: React.ReactNode | ((focused: boolean) => React.ReactNode);
+};
+export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabled, label, style, children }: PressProps) {
+  const [f, setF] = useState(false);
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      disabled={disabled}
+      focusable={!disabled}
+      {...({ hasTVPreferredFocus: autoFocus, ...(autoFocus && !isNative ? { autoFocus: true, ref: focusOnMount } : {}) } as any)}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onFocus={() => { setF(true); onFocus?.(); }}
+      onBlur={() => { setF(false); onBlur?.(); }}
+      style={({ pressed }) => [{ outlineWidth: 0 } as any, typeof style === 'function' ? style(f && isTV) : style, pressed && { opacity: 0.75 }]}
+    >
+      {typeof children === 'function' ? children(f && isTV) : children}
+    </Pressable>
+  );
+}
+const isNative = typeof document === 'undefined';
+const focused = new WeakSet<object>();
+const focusOnMount = (el: any) => {
+  if (el?.focus && !focused.has(el)) { focused.add(el); setTimeout(() => el.focus(), 30); }
+};
+
+export function Button({ title, icon, onPress, onLongPress, onFocus, autoFocus, primary, active, disabled, small }: {
+  title?: string; icon?: IconName; onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; autoFocus?: boolean; primary?: boolean; active?: boolean; disabled?: boolean; small?: boolean;
+}) {
+  return (
+    <Press onPress={onPress} onLongPress={onLongPress} onFocus={onFocus} autoFocus={autoFocus} disabled={disabled} label={title}
+      style={(f) => [s.btn, small && s.btnSmall, primary && { backgroundColor: C.ember }, active && { backgroundColor: C.emberDim }, f && s.focused, disabled && { opacity: 0.4 }]}>
+      {(f) => {
+        const color = f || primary ? C.onFocus : C.text;
+        return (
+          <>
+            {icon ? <Icon name={icon} size={small ? 15 : 18} color={color} /> : null}
+            {title ? <Text numberOfLines={1} style={[s.btnText, small && { fontSize: 12 }, { color }]}>{title}</Text> : null}
+          </>
+        );
+      }}
+    </Press>
+  );
+}
+
+export function Field({ label, hint, ...p }: TextInputProps & { label: string; hint?: string }) {
+  const [f, setF] = useState(false);
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ color: C.dim, fontSize: 12, marginBottom: 4 }}>{label}</Text>
+      <TextInput
+        {...p}
+        accessibilityLabel={label}
+        placeholderTextColor={C.faint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        onFocus={() => setF(true)}
+        onBlur={() => setF(false)}
+        style={[s.input, f && { borderColor: C.focus, backgroundColor: C.raised }]}
+      />
+      {hint ? <Text style={{ color: C.faint, fontSize: 11, marginTop: 3 }}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export const Loading = ({ text }: { text?: string }) => (
+  <View style={s.center}>
+    <ActivityIndicator color={C.ember} />
+    {text ? <Text style={{ color: C.dim, marginTop: 10, fontSize: 13 }}>{text}</Text> : null}
+  </View>
+);
+export const Empty = ({ icon = 'info-outline', title, text, children }: { icon?: IconName; title: string; text?: string; children?: React.ReactNode }) => (
+  <View style={[s.center, { padding: 24 }]}>
+    <Icon name={icon} size={34} color={C.faint} />
+    <Text style={{ color: C.text, fontSize: 17, fontWeight: '600', marginTop: 10, textAlign: 'center' }}>{title}</Text>
+    {text ? <Text style={{ color: C.dim, fontSize: 13, marginTop: 6, textAlign: 'center', maxWidth: 420, lineHeight: 19 }}>{text}</Text> : null}
+    {children ? <View style={{ marginTop: 16, flexDirection: 'row', gap: 10 }}>{children}</View> : null}
+  </View>
+);
+
+export function Pic({ uri, style, name, fit = 'cover' }: { uri?: string; style: any; name?: string; fit?: 'cover' | 'contain' }) {
+  const [bad, setBad] = useState<string>();
+  if (!uri || bad === uri) {
+    return (
+      <View style={[style, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.raised, padding: 4 }]}>
+        <Text numberOfLines={3} style={{ color: C.dim, fontSize: 11, textAlign: 'center' }}>{name}</Text>
+      </View>
+    );
+  }
+  return <Image source={{ uri }} onError={() => setBad(uri)} resizeMode={fit} style={style} />;
+}
+
+export function Poster({ name, uri, onPress, onLongPress, onFocus, onBlur, autoFocus, width = getState().settings.posterSize, wide, progress, badge }: {
+  name: string; uri?: string; onPress: () => void; onLongPress?: () => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; width?: number; wide?: boolean; progress?: number; badge?: string;
+}) {
+  const h = wide ? (width * 9) / 16 : width * 1.5;
+  return (
+    <Press onPress={onPress} onLongPress={onLongPress} onFocus={onFocus} onBlur={onBlur} autoFocus={autoFocus} label={name} style={{ width: width + 6 }}>
+      {(f) => (
+        <>
+          <View style={{ borderWidth: 2, borderColor: f ? C.focus : 'transparent', borderRadius: 9, padding: 1 }}>
+            <Pic uri={uri} name={name} style={{ width: width, height: h, borderRadius: 6 }} />
+            {badge ? <Text style={s.badge}>{badge}</Text> : null}
+            {progress ? <View style={s.track}><View style={{ height: 3, width: `${Math.min(100, progress * 100)}%`, backgroundColor: C.ember }} /></View> : null}
+          </View>
+          <Text numberOfLines={1} style={{ color: f ? C.text : C.dim, fontSize: 11, marginTop: 3, paddingHorizontal: 3 }}>{name}</Text>
+        </>
+      )}
+    </Press>
+  );
+}
+
+export function HRow<T>({ title, data, render, keyOf, onEnd, itemWidth, pad = 24 }: {
+  title: string; data: T[]; render: (item: T, i: number) => React.ReactElement; keyOf: (t: T) => string; onEnd?: () => void; itemWidth: number; pad?: number;
+}) {
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={{ color: C.text, fontSize: 14, fontWeight: '600', marginLeft: pad, marginBottom: 6 }}>{title}</Text>
+      <FocusGroup>
+        <FlatList
+          horizontal
+          data={data}
+          keyExtractor={(t, i) => keyOf(t) + i}
+          renderItem={({ item, index }) => render(item, index)}
+          getItemLayout={(_, i) => ({ length: itemWidth, offset: pad + itemWidth * i, index: i })}
+          initialNumToRender={9}
+          windowSize={5}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: pad }}
+          onEndReached={onEnd}
+          onEndReachedThreshold={1}
+        />
+      </FocusGroup>
+    </View>
+  );
+}
+
+export const H1 = ({ children }: { children: React.ReactNode }) => <Text style={{ color: C.text, fontSize: 22, fontWeight: '700' }}>{children}</Text>;
+export const ErrorText = ({ children }: { children?: React.ReactNode }) => (children ? <Text style={{ color: C.bad, fontSize: 13, marginVertical: 8, lineHeight: 18 }}>{children}</Text> : null);
+
+const make = () => StyleSheet.create({
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 38, paddingHorizontal: 14, borderRadius: 8, backgroundColor: C.raised },
+  btnSmall: { minHeight: 32, paddingHorizontal: 11 },
+  btnText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  focused: { backgroundColor: C.focus },
+  input: { color: C.text, fontSize: 15, borderWidth: 2, borderColor: C.line, backgroundColor: C.panel, borderRadius: 8, paddingHorizontal: 12, minHeight: 42, outlineWidth: 0 } as any,
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.78)', color: C.text, fontSize: 10, fontWeight: '700', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, overflow: 'hidden' },
+  track: { position: 'absolute', left: 3, right: 3, bottom: 3, height: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
+});
+let s = make();
+/** poziva se kad se promijeni tema */
+export const refreshKit = () => { s = make(); };

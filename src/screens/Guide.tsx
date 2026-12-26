@@ -1,0 +1,235 @@
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../ui/Text';
+import { getState, setListPrefs, setState, toggle, useStore } from '../lib/store';
+import type { Channel, ListConfig, Programme, TvProvider } from '../lib/types';
+import { Power } from '../platform/power';
+import { FocusGroup } from '../platform/tv';
+import { allowedChannels, arrange, groupLocked } from '../lib/visibility';
+import { LockedGroup, PinGate } from '../ui/lock';
+import { nowPlaying, useAccess, useActiveList, useAsync, useEpg, useNow } from '../ui/hooks';
+import { Button, Empty, Icon, Loading, Pic, Press } from '../ui/kit';
+import { useNav } from '../ui/nav';
+import { SidePanel, Surface, usePlayback, type Option } from '../ui/playback';
+import { alpha, C, time, useLayout } from '../ui/theme';
+
+
+export function GuideScreen({ active }: { active: boolean }) {
+  const { cfg, provider } = useActiveList();
+  const nav = useNav();
+  const locked = useStore((s) => s.settings.lockedLists);
+  if (!cfg || !provider) {
+    return <Empty icon="live-tv" title="Dodaj svoju TV listu" text="Xtream prijava, MAG portal s MAC adresom ili M3U link."><Button primary autoFocus icon="add" title="Dodaj listu" onPress={() => nav.push({ name: 'addList' })} />{Power ? <Button icon="phonelink" title="Unesi s mobitela" onPress={() => nav.push({ name: 'remote' })} /> : null}</Empty>;
+  }
+  return <PinGate on={locked.includes(cfg.id)} title={`${cfg.name} je zaključana`}><Guide key={cfg.id} cfg={cfg} provider={provider} active={active} /></PinGate>;
+}
+
+let opened = false; // zadnji kanal otvaramo sam samo pri pokretanju
+
+function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvider; active: boolean }) {
+  const nav = useNav();
+  const { phone, width } = useLayout();
+  const q = useAsync(async () => {
+    await provider.connect();
+    const [cats, channels] = await Promise.all([provider.liveCategories(), provider.channels()]);
+    return { cats, channels };
+  }, [provider]);
+  const favs = useStore((s) => s.favChannels[cfg.id]);
+  const [cat, setCat] = useState<string>(() => (getState().favChannels[cfg.id]?.length ? '*fav' : '*'));
+  const [focus, setFocus] = useState<Channel>();
+  const [playing, setPlaying] = useState<Channel>();
+  const now = useNow();
+  const t0 = Math.floor(now / 1800e3) * 1800e3;
+
+  const st = useStore((s) => s.settings);
+  const ROW = Math.round(st.rowSize * Math.max(1, st.textScale));
+  const prefs = useStore((s) => s.listPrefs[cfg.id]);
+  const recent = useStore((s) => s.recent[cfg.id]);
+  const access = useAccess();
+  const [menu, setMenu] = useState<Channel>();
+  const allowed = useMemo(() => allowedChannels(q.data?.channels ?? [], q.data?.cats ?? [], prefs, access), [q.data, prefs, access]);
+  const groups = useMemo(() => {
+    const used = new Set(q.data?.channels.map((c) => c.categoryId));
+    return [
+      { id: '*fav', name: 'Favoriti', locked: false },
+      ...(st.showRecent && st.history ? [{ id: '*rec', name: 'Nedavno gledano', locked: false }] : []),
+      ...(st.showAll ? [{ id: '*', name: 'Svi kanali', locked: false }] : []),
+      ...arrange((q.data?.cats ?? []).filter((c) => used.has(c.id)), prefs, 'live').map((c) => ({ ...c, locked: groupLocked(prefs, 'live', c, access) })),
+    ];
+  }, [q.data, prefs, access, st.showAll, st.showRecent, st.history]);
+  useEffect(() => { if (q.data && !groups.some((g) => g.id === cat)) setCat(groups.find((g) => !g.locked && g.id[0] !== '*')?.id ?? '*fav'); }, [groups]);
+  const catLocked = !!groups.find((g) => g.id === cat)?.locked;
+  const list = useMemo(() => {
+    if (cat === '*fav' || cat === '*rec') {
+      const by = new Map(allowed.map((c) => [c.id, c]));
+      return ((cat === '*fav' ? favs : recent) ?? []).map((id) => by.get(id)).filter(Boolean) as Channel[];
+    }
+    const l = cat === '*' ? allowed : allowed.filter((c) => c.categoryId === cat);
+    if (st.sort === 'name') return [...l].sort((a, b) => a.name.localeCompare(b.name, 'hr'));
+    if (st.sort === 'number') return [...l].sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9));
+    return l;
+  }, [allowed, cat, favs, recent, st.sort]);
+
+  useEffect(() => {
+    if (!q.data) return;
+    const last = allowed.find((c) => c.id === getState().lastChannel[cfg.id]);
+    setPlaying(last);
+    setFocus(last ?? allowed[0]);
+    if (last && !opened && active && getState().settings.startLast) nav.push({ name: 'live', channels: allowed, index: allowed.indexOf(last), provider, listId: cfg.id });
+    opened = true;
+  }, [q.data]);
+  // ponovno zaključavanje mora ugasiti i pregled zaključanog kanala
+  useEffect(() => { if (playing && !allowed.includes(playing)) setPlaying(undefined); if (allowed.length && (!focus || !allowed.includes(focus))) setFocus(allowed[0]); }, [allowed]);
+
+  const listRef = useRef(list); listRef.current = list;
+  const playRef = useRef(playing); playRef.current = playing;
+  const press = useCallback((c: Channel) => {
+    if (phone || !getState().settings.showPreview || playRef.current?.id === c.id) {
+      nav.push({ name: 'live', channels: listRef.current, index: Math.max(0, listRef.current.indexOf(c)), provider, listId: cfg.id });
+    } else setPlaying(c);
+  }, [phone, provider]);
+  const more = useCallback((c: Channel) => setMenu(c), []);
+  const fav = useCallback((c: Channel) => setState((s) => ({ favChannels: { ...s.favChannels, [cfg.id]: toggle(s.favChannels[cfg.id], c.id) } })), []);
+
+  if (q.loading) return <Loading text={`Učitavam ${cfg.name}…`} />;
+  if (q.error) return <Empty icon="cloud-off" title={`${cfg.name} nije dostupna`} text={q.error}><Button primary autoFocus title="Pokušaj ponovno" icon="refresh" onPress={q.retry} /><Button title="Postavke" onPress={() => nav.goTab('settings')} /></Empty>;
+
+  const numW = st.showNumbers ? 0 : -30;
+  const gridW = width - 60 - 168 - 196 - 24 - numW;
+  const rows = (
+    <FocusGroup style={{ flex: 1 }}>
+      {catLocked ? <LockedGroup key={cat} /> : list.length ? (
+        <FlatList key={cat} data={list} keyExtractor={(c, i) => c.id + i} getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
+          initialNumToRender={10} maxToRenderPerBatch={10} windowSize={5} removeClippedSubviews={false}
+          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
+      ) : <Empty icon="star-border" title={cat === '*fav' ? 'Još nemaš favorite' : cat === '*rec' ? 'Još nisi ništa gledao' : 'Grupa je prazna'} text={cat === '*fav' ? 'Na kanalu drži tipku OK i odaberi U favorite.' : undefined} />}
+    </FocusGroup>
+  );
+
+  const menuItems = (c: Channel): Option[] => {
+    const done = (f: () => void) => () => { f(); setMenu(undefined); };
+    const flip = (k: 'hiddenChannels' | 'lockedChannels') => done(() => setListPrefs(cfg.id, (p) => ({ [k]: toggle(p[k], c.id) })));
+    return [
+      { key: 'f', label: favs?.includes(c.id) ? 'Makni iz favorita' : 'U favorite', icon: 'star-border', act: done(() => fav(c)) },
+      ...(c.archiveDays ? [{ key: 'a', label: 'Gledaj unatrag', icon: 'history' as const, note: `${c.archiveDays} d`, act: done(() => nav.push({ name: 'catchup', ch: c, provider, listId: cfg.id })) }] : []),
+      { key: 'm', label: 'Više kanala odjednom', icon: 'grid-view', act: done(() => nav.push({ name: 'multi', ids: [c.id], channels: allowed, provider, listId: cfg.id })) },
+      ...(cat === '*rec' ? [{ key: 'r', label: 'Makni iz nedavno gledanih', icon: 'history' as const, act: done(() => setState((s) => ({ recent: { ...s.recent, [cfg.id]: (s.recent[cfg.id] ?? []).filter((x) => x !== c.id) } }))) }] : []),
+      { key: 'h', label: 'Sakrij kanal', icon: 'visibility-off', act: flip('hiddenChannels') },
+      ...(getState().pin && !access.on ? [{ key: 'l', label: prefs?.lockedChannels?.includes(c.id) ? 'Otključaj kanal' : 'Zaključaj kanal', icon: 'lock-outline' as const, act: flip('lockedChannels') }] : []),
+      ...(provider.guide ? [{ key: 'e', label: 'Dodijeli EPG', icon: 'event-note' as const, act: done(() => nav.push({ name: 'epgPick', ch: c, listId: cfg.id, provider })) }] : []),
+      ...(access.on ? [] : [{ key: 'g', label: 'Uredi grupe', icon: 'playlist-add-check' as const, act: done(() => nav.push({ name: 'groups', listId: cfg.id })) }]),
+    ];
+  };
+  const panel = menu ? <SidePanel title={menu.name} onClose={() => setMenu(undefined)} groups={[{ items: menuItems(menu) }]} /> : null;
+
+  if (phone) {
+    return (
+      <View style={{ flex: 1 }}>
+        <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, padding: 12 }} showsHorizontalScrollIndicator={false}>
+          {groups.map((g) => <Button key={g.id} small title={g.name} active={cat === g.id} onPress={() => setCat(g.id)} />)}
+        </ScrollView>
+        {rows}{panel}
+      </View>
+    );
+  }
+  return (
+    <View style={{ flex: 1 }}>
+      <Header ch={focus} provider={provider} listId={cfg.id} now={now} playing={playing} active={active} name={cfg.name} preview={st.showPreview} />
+      <View style={{ flexDirection: 'row', height: 22, paddingLeft: 168 + 196 + numW }}>
+        {Array.from({ length: st.guideHours * 2 }, (_, n) => <Text key={n} style={{ width: gridW / (st.guideHours * 2), color: C.faint, fontSize: 11 }}>{time(t0 + n * 1800e3)}</Text>)}
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <FocusGroup style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
+          <FlatList data={groups} keyExtractor={(g) => g.id} showsVerticalScrollIndicator={false} renderItem={({ item: g }) => (
+            <Press onPress={() => setCat(g.id)} onFocus={() => setCat(g.id)} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
+              {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : cat === g.id ? C.ember : C.dim, fontSize: 13, fontWeight: cat === g.id ? '700' : '500' }}>{g.locked ? '🔒 ' : ''}{g.name}</Text>}
+            </Press>
+          )} />
+        </FocusGroup>
+        {rows}
+      </View>
+      {panel}
+    </View>
+  );
+}
+
+function Header({ ch, provider, listId, now, playing, active, name, preview }: { ch?: Channel; provider: TvProvider; listId: string; now: number; playing?: Channel; active: boolean; name: string; preview: boolean }) {
+  const epg = useEpg(listId, provider, ch);
+  const cur = nowPlaying(epg, now);
+  return (
+    <View style={{ height: 184, flexDirection: 'row', padding: 14, paddingLeft: 18, gap: 18 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.faint, fontSize: 12 }}>{name}   {time(now)}</Text>
+        {ch ? (
+          <>
+            <Text numberOfLines={1} style={{ color: C.text, fontSize: 22, fontWeight: '700', marginTop: 6 }}>{cur?.title ?? ch.name}</Text>
+            <Text numberOfLines={1} style={{ color: C.ember, fontSize: 13, marginTop: 3 }}>{ch.number}  {ch.name}{cur ? `   ${time(cur.start)}–${time(cur.stop)}` : ''}</Text>
+            <Text numberOfLines={4} style={{ color: C.dim, fontSize: 13, lineHeight: 18, marginTop: 6 }}>{cur?.desc ?? ''}</Text>
+          </>
+        ) : null}
+      </View>
+      {preview ? <View style={{ width: 277, height: 156, borderRadius: 8, overflow: 'hidden', backgroundColor: '#000' }}>
+        {playing && active ? <Preview key={playing.id} ch={playing} provider={provider} /> : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.faint, fontSize: 12 }}>OK za pregled, još jednom za cijeli ekran</Text></View>
+        )}
+      </View> : null}
+    </View>
+  );
+}
+function Preview({ ch, provider }: { ch: Channel; provider: TvProvider }) {
+  const pb = usePlayback(() => provider.playChannel(ch), ch.id, true);
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Surface pb={pb} live onEnd={() => pb.fail('Prijenos je prekinut.')} />
+      {pb.buffering && !pb.error ? <Loading /> : null}
+      {pb.error ? <Empty icon="error-outline" title="Kanal ne radi" /> : null}
+    </View>
+  );
+}
+
+const ChannelRow = memo(function ChannelRow({ ch, t0, now, provider, listId, gridW, playing, fav, onPress, onFav, onFocus, row, span, numbers, logos }: {
+  row: number; span: number; numbers: boolean; logos: boolean;
+  ch: Channel; t0: number; now: number; provider: TvProvider; listId: string; gridW: number; playing: boolean; fav: boolean; onPress: (c: Channel) => void; onFav: (c: Channel) => void; onFocus: (c: Channel) => void;
+}) {
+  const epg = useEpg(listId, provider, ch);
+  const cur = nowPlaying(epg, now);
+  return (
+    <Press onPress={() => onPress(ch)} onLongPress={() => onFav(ch)} onFocus={() => onFocus(ch)} label={ch.name} style={{ height: row, flexDirection: 'row', paddingBottom: 3 }}>
+      {(f) => (
+        <>
+          <View style={{ width: gridW ? (numbers ? 192 : 162) : undefined, flex: gridW ? undefined : 1, marginRight: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 6, backgroundColor: f ? C.focus : C.panel }}>
+            {numbers ? <Text style={{ width: 26, color: f ? C.onFocus : C.faint, fontSize: 11, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{ch.number}</Text> : null}
+            {logos ? <Pic uri={ch.logo} fit="contain" style={{ width: 34, height: 24, borderRadius: 3 }} /> : null}
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={{ color: f ? C.onFocus : playing ? C.ember : C.text, fontSize: 13, fontWeight: '600' }}>{ch.name}</Text>
+              {!gridW && cur ? <Text numberOfLines={1} style={{ color: C.faint, fontSize: 11 }}>{cur.title}</Text> : null}
+            </View>
+            {ch.archiveDays ? <Icon name="history" size={12} color={f ? C.onFocus : C.faint} /> : null}
+            {fav ? <Icon name="star" size={13} color={f ? C.onFocus : C.ember} /> : null}
+          </View>
+          {gridW ? <Timeline epg={epg} t0={t0} now={now} w={gridW} focused={f} SPAN={span} /> : null}
+        </>
+      )}
+    </Press>
+  );
+});
+
+function Timeline({ epg, t0, now, w, focused, SPAN }: { SPAN: number; epg?: Programme[]; t0: number; now: number; w: number; focused: boolean }) {
+  const x = (t: number) => Math.max(0, Math.min(w, ((t - t0) / SPAN) * w));
+  const vis = (epg ?? []).filter((p) => p.stop > t0 && p.start < t0 + SPAN);
+  return (
+    <View style={{ width: w, overflow: 'hidden' }}>
+      {vis.length ? vis.map((p) => {
+        const on = p.start <= now && p.stop > now;
+        const l = x(p.start);
+        return (
+          <View key={p.start} style={{ position: 'absolute', left: l, width: Math.max(2, x(p.stop) - l - 2), top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 5, overflow: 'hidden', backgroundColor: on ? (focused ? '#3a4150' : C.raised) : focused ? alpha(C.raised, 0.8) : C.panel }}>
+            {on ? <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: x(now) - l, backgroundColor: alpha(C.ember, 0.16) }} /> : null}
+            <Text numberOfLines={1} style={{ color: on ? C.text : C.dim, fontSize: 12 }}>{p.title}</Text>
+          </View>
+        );
+      }) : <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 5, backgroundColor: focused ? alpha(C.raised, 0.8) : C.panel }}><Text style={{ color: C.faint, fontSize: 12 }}>{epg ? 'Nema podataka o programu' : ''}</Text></View>}
+      <View style={{ position: 'absolute', left: x(now), top: 0, bottom: 0, width: 1.5, backgroundColor: C.ember }} />
+    </View>
+  );
+}

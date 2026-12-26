@@ -1,0 +1,27 @@
+import { requireOptionalNativeModule } from 'expo';
+
+export type PowerStatus = { overlay: boolean; adminSupported: boolean; admin: boolean };
+export type UpdateState = { state: 'idle' | 'download' | 'confirm' | 'error'; progress: number; error: string };
+type Native = {
+  status(): PowerStatus;
+  setAutoStart(boot: boolean, wake: boolean): void;
+  openOverlaySettings(): boolean;
+  requestAdmin(): boolean;
+  removeAdmin(): void;
+  sleepNow(): boolean;
+  version(): string;
+  canInstall(): boolean;
+  openInstallSettings(): boolean;
+  startUpdate(url: string): void;
+  updateState(): UpdateState;
+  startRemote(key: string, page: string): { port: number; addresses: string[] };
+  takeRemote(): string[];
+  replyRemote(id: string, json: string): void;
+  stopRemote(): void;
+  startRecording(id: string, url: string, headers: Record<string, string>, meta: string, endAt: number): void;
+  stopRecording(id: string): void;
+  deleteRecording(id: string): void;
+  recordings(): { free: number; items: string[] };
+};
+/** Postoji samo na Androidu; iOS aplikaciji ne dopušta ni samopokretanje ni gašenje ekrana. */
+export const Power = requireOptionalNativeModule<Native>('TvPower');

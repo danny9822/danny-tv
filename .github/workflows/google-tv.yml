@@ -1,0 +1,30 @@
+name: Google TV (APK)
+on:
+  push: { branches: [main, master] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Broj verzije
+        run: node -e "const f='app.json',j=require('./'+f);j.expo.version='1.0.${{ github.run_number }}';j.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(j,null,2));require('fs').writeFileSync('src/build.json',JSON.stringify({repo:'${{ github.repository }}'}))"
+      - run: npx expo prebuild -p android --clean --no-install
+        env: { EXPO_TV: "1", CI: "1" }
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
+      - run: cp android/app/build/outputs/apk/release/app-release.apk DannyTV.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: DannyTV-APK, path: DannyTV.apk }
+      - name: Objavi kao izdanje
+        run: gh release create "v1.0.${{ github.run_number }}" DannyTV.apk --title "Danny TV 1.0.${{ github.run_number }}" --notes "$(git log -1 --pretty=%B)"
+        env: { GH_TOKEN: "${{ github.token }}" }

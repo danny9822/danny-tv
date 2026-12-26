@@ -1,0 +1,177 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, BackHandler, Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
+import { Text } from './src/ui/Text';
+import { Power } from './src/platform/power';
+import { lock, setAsleep, session, useSession } from './src/lib/session';
+import { getState, hydrate, save, useStore } from './src/lib/store';
+import { FocusGroup, isTV } from './src/platform/tv';
+import { CatchupScreen } from './src/screens/Catchup';
+import { MultiScreen } from './src/screens/Multi';
+import { RecordingsScreen } from './src/screens/Recordings';
+import { RemoteScreen } from './src/screens/Remote';
+import { checkUpdate, UpdateCard, useUpdate } from './src/screens/Update';
+import { DebridScreen } from './src/screens/Debrid';
+import { MetaScreen, StreamsScreen, VodScreen } from './src/screens/Details';
+import { DiscoverScreen } from './src/screens/Discover';
+import { GuideScreen } from './src/screens/Guide';
+import { LiveScreen } from './src/screens/Live';
+import { PlayerScreen } from './src/screens/Player';
+import { SearchScreen } from './src/screens/Search';
+import { AddAddonScreen, AddListScreen, EpgPickScreen, GroupsScreen, SettingsScreen } from './src/screens/Settings';
+import { VodTab } from './src/screens/Vod';
+import { handleBack } from './src/ui/back';
+import { Icon, Press, refreshKit, type IconName } from './src/ui/kit';
+import { PinGate } from './src/ui/lock';
+import { Asleep, SleepWatch } from './src/ui/sleep';
+import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
+import { applyTheme, C, useLayout } from './src/ui/theme';
+
+const TABS: { id: Tab; icon: IconName }[] = [
+  { id: 'tv', icon: 'live-tv' },
+  { id: 'vod', icon: 'video-library' },
+  { id: 'discover', icon: 'theaters' },
+  { id: 'debrid', icon: 'cloud-queue' },
+  { id: 'search', icon: 'search' },
+  { id: 'settings', icon: 'settings' },
+];
+
+export default function App() {
+  const ready = useStore((s) => s.ready);
+  const [shown, setShown] = useState(false);
+  const st = useStore((s) => s.settings);
+  const asleep = useSession((s) => s.asleep);
+  const look = [st.accent, st.theme, st.textScale, st.rowSize, st.posterSize].join();
+  useMemo(() => { applyTheme(st); refreshKit(); }, [look]);
+  const [tab, setTab] = useState<Tab>('tv');
+  const [stack, setStack] = useState<{ key: number; r: Route }[]>([]);
+  const { phone } = useLayout();
+  useEffect(() => {
+    const t0 = Date.now();
+    void hydrate().then(() => {
+      const st = getState().settings;
+      setTab(st.startTab as Tab);
+      if (st.autoUpdate) void checkUpdate();
+      if (st.autoWake) Power?.setAutoStart(st.autoBoot, true); // servis se vrati ako ga je TV ugasio
+      setTimeout(() => setShown(true), Math.max(0, 1200 - (Date.now() - t0)));
+    });
+    let away = false;
+    const a = AppState.addEventListener('change', (s) => {
+      if (s === 'background') { away = true; void save(); lock(); }
+      else if (s === 'active' && away) { away = false; if (getState().settings.autoUpdate) void checkUpdate(); if (session().asleep) setAsleep(false); }
+    });
+    return () => a.remove();
+  }, []);
+  const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const nav = useMemo<Nav>(() => ({
+    push: (r) => setStack((s) => [...s, { key: Date.now() + Math.random(), r }]),
+    replace: (r) => setStack((s) => [...s.slice(0, -1), { key: Date.now() + Math.random(), r }]),
+    back,
+    goTab: setTab,
+  }), []);
+  useEffect(() => {
+    const go = () => {
+      if (handleBack()) return true;
+      if (stack.length) { back(); return true; }
+      if (tab !== st.startTab) { setTab(st.startTab as Tab); return true; }
+      return false;
+    };
+    if (Platform.OS === 'web') {
+      const f = (e: any) => { if (e.key === 'Escape') go(); };
+      window.addEventListener('keydown', f);
+      return () => window.removeEventListener('keydown', f);
+    }
+    const h = BackHandler.addEventListener('hardwareBackPress', go);
+    return () => h.remove();
+  }, [stack.length, tab, st.startTab]);
+
+  if (!ready || !shown) return <Splash />;
+  const top = stack.length - 1;
+  const home = top < 0;
+  return (
+    <NavCtx.Provider value={nav}>
+      <View key={look} style={{ flex: 1, backgroundColor: C.bg }}>
+        <StatusBar barStyle="light-content" hidden={isTV || stack[top]?.r.name === 'play' || stack[top]?.r.name === 'live'} />
+        <Layer on={home && !asleep}>
+          <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
+            <Menu tab={tab} onTab={setTab} phone={phone} />
+            <FocusGroup key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></FocusGroup>
+          </View>
+        </Layer>
+        {home && !asleep ? <UpdateCard /> : null}
+        {stack.map((s, i) => <Layer key={s.key} on={i === top && !asleep}><Screen r={s.r} active={i === top && !asleep} /></Layer>)}
+        {asleep ? <Asleep /> : <SleepWatch />}
+      </View>
+    </NavCtx.Provider>
+  );
+}
+/** Učitavanje */
+const Splash = () => (
+  <View style={{ flex: 1, backgroundColor: '#0C0E12', alignItems: 'center', justifyContent: 'center' }}>
+    <Image source={require('./assets/splash.png')} style={{ width: 150, height: 150 }} />
+    <Text style={{ color: '#F4F1EA', fontSize: 40, fontWeight: '800' }}>Danny TV</Text>
+    <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
+  </View>
+);
+const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
+  <FocusGroup blocked={!on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusGroup>
+);
+
+function TabView({ tab, active }: { tab: Tab; active: boolean }) {
+  switch (tab) {
+    case 'tv': return <GuideScreen active={active} />;
+    case 'vod': return <VodTab />;
+    case 'discover': return <DiscoverScreen active={active} />;
+    case 'debrid': return <DebridScreen />;
+    case 'search': return <SearchScreen />;
+    case 'settings': return <SettingsScreen />;
+  }
+}
+function Screen({ r, active }: { r: Route; active: boolean }) {
+  switch (r.name) {
+    case 'play': return <PlayerScreen req={r.req} />;
+    case 'live': return <LiveScreen {...r} active={active} />;
+    case 'catchup': return <CatchupScreen {...r} />;
+    case 'multi': return <MultiScreen {...r} active={active} />;
+    case 'remote': return <RemoteScreen />;
+    case 'recordings': return <RecordingsScreen />;
+    case 'vod': return <VodScreen {...r} active={active} />;
+    case 'meta': return <MetaScreen {...r} active={active} />;
+    case 'streams': return <StreamsScreen {...r} />;
+    case 'addList': return <AddListScreen edit={r.edit} />;
+    case 'groups': return <GroupsScreen listId={r.listId} fresh={r.fresh} />;
+    case 'epgPick': return <EpgPickScreen ch={r.ch} listId={r.listId} provider={r.provider} />;
+    case 'addAddon': return <AddAddonScreen />;
+  }
+}
+
+function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone: boolean }) {
+  const [count, setCount] = useState(0);
+  const hidden = useStore((s) => s.settings.hiddenTabs);
+  const fresh = !!useUpdate().next;
+  const tabs = TABS.filter((t) => !hidden.includes(t.id));
+  const open = count > 0 && !phone;
+  if (phone) {
+    return (
+      <View style={{ flexDirection: 'row', backgroundColor: C.panel, paddingBottom: Platform.OS === 'ios' ? 22 : 4, paddingTop: 6 }}>
+        {tabs.map((t) => (
+          <Press key={t.id} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} style={{ flex: 1, alignItems: 'center', minHeight: 46, justifyContent: 'center' }}>
+            <Icon name={t.icon} size={22} color={tab === t.id ? C.ember : C.dim} />
+            <Text numberOfLines={1} style={{ color: tab === t.id ? C.ember : C.dim, fontSize: 10, marginTop: 2 }}>{TAB_NAMES[t.id]}</Text>
+          </Press>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={{ width: 60, zIndex: 10 }}>
+      <FocusGroup style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
+        {tabs.map((t) => (
+          <Press key={t.id} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
+            style={(f) => ({ height: 42, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 8, backgroundColor: f ? C.focus : 'transparent' })}>
+            {(f) => <><Icon name={t.icon} size={22} color={f ? C.onFocus : tab === t.id ? C.ember : C.dim} />{fresh && t.id === 'settings' ? <View style={{ position: 'absolute', left: 28, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.ember }} /> : null}{open ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 14, fontWeight: '600' }}>{TAB_NAMES[t.id]}</Text> : null}</>}
+          </Press>
+        ))}
+      </FocusGroup>
+    </View>
+  );
+}
