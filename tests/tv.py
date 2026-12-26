@@ -1,0 +1,112 @@
+"""Prolazi aplikaciju samo tipkama daljinskog na Android TV emulatoru."""
+import json, os, re, subprocess, sys, time, urllib.request
+
+OUT = 'tv-out'
+os.makedirs(OUT, exist_ok=True)
+PKG = 'hr.dannytv.app'
+fails, shots = [], 0
+
+def adb(*a, **k):
+    return subprocess.run(['adb', *a], capture_output=True, timeout=60, **k).stdout
+def sh(c): return adb('shell', c).decode(errors='replace')
+def key(*names, wait=0.7):
+    for n in names:
+        sh(f'input keyevent KEYCODE_{n}'); time.sleep(wait)
+def shot(n):
+    global shots
+    shots += 1
+    open(f'{OUT}/{shots:02d}_{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p'))
+def log(): return adb('logcat', '-d', '-s', 'ReactNativeJS:*').decode(errors='replace')
+def focus():
+    m = re.findall(r'FOKUS\[(.*?)\]', log())
+    return m[-1] if m else ''
+def alive(): return bool(sh(f'pidof {PKG}').strip())
+def check(name, ok, info=''):
+    print(('OK   ' if ok else 'PAD  ') + name, info, flush=True)
+    if not ok: fails.append(name); shot('PAD_' + re.sub(r'\W+', '_', name))
+def go(direction, want, steps=12):
+    """pritišće strelicu dok fokus ne dođe na traženo"""
+    for _ in range(steps):
+        if re.fullmatch(want, focus()): return True
+        key(direction, wait=0.5)
+    return bool(re.fullmatch(want, focus()))
+def texts():
+    sh('uiautomator dump /sdcard/u.xml'); return adb('exec-out', 'cat', '/sdcard/u.xml').decode(errors='replace')
+
+mock = subprocess.Popen(['npx', 'tsx', 'tests/mock.ts', '/tmp/v.mp4'])
+time.sleep(4)
+try:
+    print(adb('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'))
+    adb('logcat', '-c')
+    sh(f'monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1')
+    time.sleep(15); shot('start')
+    check('aplikacija radi', alive())
+    check('fokus na Dodaj listu', focus() == 'Dodaj listu', focus())
+    key('DPAD_RIGHT'); check('desno na Unesi s mobitela', focus() == 'Unesi s mobitela', focus())
+    key('DPAD_LEFT', 'DPAD_LEFT'); check('lijevo u izbornik', focus() in ('TV', 'Videoteka', 'Filmovi', 'AllDebrid', 'Traži', 'Postavke'), focus())
+    go('DPAD_DOWN', 'Postavke'); check('dolje do Postavki', focus() == 'Postavke', focus())
+    key('DPAD_CENTER'); time.sleep(1); key('DPAD_RIGHT'); check('desno u postavke', focus() == 'TV liste', focus())
+    check('dolje do Izgleda', go('DPAD_DOWN', 'Izgled'), focus()); key('DPAD_CENTER', 'DPAD_RIGHT')
+    check('u izbor teme', focus() in ('Tamna', 'Crna (OLED)', 'Tamnoplava', 'Siva'), focus()); shot('izgled')
+    key('DPAD_DOWN'); a = focus(); key('DPAD_RIGHT'); check('kretanje po bojama', focus() != a and a != '', f'{a} -> {focus()}')
+    key('DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT'); check('natrag u popis postavki', focus() in ('Izgled', 'Postavke'), focus())
+    # unos s mobitela preko prave mreže
+    key('BACK'); time.sleep(1)
+    if focus() != 'TV': go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 3); go('DPAD_UP', 'TV'); key('DPAD_CENTER')
+    key('DPAD_RIGHT'); check('do Unesi s mobitela', go('DPAD_RIGHT', 'Unesi s mobitela', 3), focus()); key('DPAD_CENTER'); time.sleep(2); shot('unos')
+    code = re.findall(r'text="(\d{6})"', texts())
+    check('kod na ekranu', bool(code))
+    adb('forward', 'tcp:18089', 'tcp:8089')
+    def send(o):
+        r = urllib.request.Request('http://127.0.0.1:18089/send', json.dumps(o).encode(), {'X-Key': code[0]})
+        return json.load(urllib.request.urlopen(r, timeout=60))
+    if code:
+        page = urllib.request.urlopen('http://127.0.0.1:18089/').read().decode()
+        check('stranica za mobitel', 'Danny TV' in page)
+        r = send({'type': 'list', 'kind': 'xtream', 'name': 'Proba', 'url': 'http://10.0.2.2:9911', 'username': 'ana', 'password': 'tajna'}); check('lista spojena', 'ok' in r, r)
+        r = send({'type': 'addon', 'urls': 'http://10.0.2.2:9911/dodatak/abc/manifest.json'}); check('dodatak dodan', 'ok' in r, r)
+    time.sleep(1); shot('unos_gotov')
+    check('do Odaberi grupe', go('DPAD_LEFT', 'Odaberi grupe', 2) or go('DPAD_DOWN', 'Odaberi grupe', 3), focus()); key('DPAD_CENTER'); time.sleep(2)
+    check('grupe: Sakrij sve', focus() == 'Sakrij sve', focus()); key('DPAD_CENTER')
+    check('grupe: do HR', go('DPAD_DOWN', 'HR 3', 3), focus()); key('DPAD_CENTER'); shot('grupe')
+    key('DPAD_RIGHT'); go('DPAD_RIGHT', r'\w+\| .*', 9); check('grupe: u popis', '|' in focus(), focus())
+    check('grupe: do Gotovo', go('DPAD_UP', 'Gotovo', 8), focus()); key('DPAD_CENTER'); time.sleep(4); shot('vodic')
+    check('vodič: fokus na kanalu', focus().startswith(('Kanal', 'Vijesti', 'Sport')), focus())
+    a = focus(); key('DPAD_DOWN', 'DPAD_DOWN'); b = focus(); check('vodič: dolje', a != b, f'{a} -> {b}')
+    key('DPAD_LEFT'); g = focus(); check('vodič: lijevo u grupe', g in ('Svi kanali', 'Favoriti', 'Nedavno gledano') or '|' in g, g)
+    key('DPAD_DOWN'); check('vodič: dolje po grupama', focus() != g, focus()); time.sleep(1)
+    key('DPAD_RIGHT'); ch = focus(); check('vodič: desno u kanale', ch != '' and '|' not in ch, ch)
+    key('DPAD_CENTER'); time.sleep(5); shot('pregled'); check('pregled ne ruši', alive())
+    key('DPAD_CENTER'); time.sleep(5); shot('kanal')
+    check('cijeli ekran', focus() == 'Kanal', focus())
+    n = log().count('FOKUS'); key('DPAD_UP'); time.sleep(4); shot('zap')
+    key('DPAD_CENTER'); check('izbornik kanala', focus() == 'Kanali', focus()); shot('izbornik')
+    check('izbornik: do Zvuk i slika', go('DPAD_RIGHT', 'Zvuk i slika', 9), focus()); key('DPAD_CENTER'); time.sleep(1); shot('zvuk')
+    check('player VLC', go('DPAD_DOWN', 'VLC', 9), focus()); key('DPAD_CENTER'); time.sleep(8); key('BACK'); time.sleep(2); shot('vlc'); check('VLC ne ruši', alive())
+    key('DPAD_LEFT'); time.sleep(1); shot('popis'); a = focus(); key('DPAD_DOWN'); check('popis kanala', focus() != a and a != 'Kanal', f'{a} -> {focus()}')
+    key('BACK'); time.sleep(1); check('natrag na kanal', focus() == 'Kanal', focus())
+    key('BACK'); time.sleep(3); shot('natrag'); check('natrag na isti kanal u vodiču', focus() == ch, f'{ch} / {focus()}')
+    # filmovi iz dodataka
+    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 5); check('izbornik iz vodiča', focus() in ('TV', 'Videoteka', 'Filmovi', 'AllDebrid', 'Traži', 'Postavke'), focus())
+    go('DPAD_DOWN', 'Filmovi') or go('DPAD_UP', 'Filmovi'); key('DPAD_CENTER'); time.sleep(4)
+    if focus() == 'Filmovi': key('DPAD_RIGHT')
+    a = focus(); key('DPAD_RIGHT'); check('filmovi: desno', focus() != a, f'{a} -> {focus()}'); time.sleep(3); shot('filmovi')
+    b = focus(); key('DPAD_DOWN'); check('filmovi: dolje u drugi red', focus() != b, focus()); key('DPAD_UP'); check('filmovi: gore pamti mjesto', focus() == b, focus())
+    key('DPAD_CENTER'); time.sleep(3); shot('naslov'); check('naslov: Gledaj', focus().startswith('Gledaj'), focus())
+    key('DPAD_CENTER'); time.sleep(3); shot('izvori'); key('DPAD_CENTER'); time.sleep(6); shot('film')
+    check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
+    key('BACK', 'BACK', wait=1.5); check('natrag na izvore', focus() != '', focus()); key('BACK', wait=1.5); check('natrag na naslov', focus().startswith(('Gledaj', 'Nastavi')), focus())
+    key('BACK', wait=1.5); check('natrag na film', focus() == b, f'{b} / {focus()}')
+    # videoteka
+    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 6); go('DPAD_UP', 'Videoteka'); key('DPAD_CENTER'); time.sleep(3); shot('videoteka')
+    if focus() == 'Videoteka': key('DPAD_RIGHT')
+    check('videoteka: tab Filmovi', focus() == 'Filmovi', focus()); key('DPAD_DOWN'); check('videoteka: grupe', focus() in ('Favoriti', 'Drama', 'Akcija'), focus())
+    key('DPAD_RIGHT'); a = focus(); key('DPAD_DOWN'); check('videoteka: omoti', focus() != a, f'{a} -> {focus()}')
+    check('na kraju još radi', alive())
+finally:
+    mock.kill()
+    l = adb('logcat', '-d').decode(errors='replace')
+    open(f'{OUT}/logcat.txt', 'w').write(l)
+    for x in re.findall(r'.*(?:FATAL EXCEPTION|AndroidRuntime|ReactNativeJS: .*Error).*', l)[:25]: print(x)
+print('PALO:', fails)
+sys.exit(1 if fails else 0)

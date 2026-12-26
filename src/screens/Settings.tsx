@@ -94,7 +94,7 @@ function Pages() {
           ))}
         </ScrollView>
       </FocusGroup>
-      <FocusGroup style={{ flex: 1 }}>{body}</FocusGroup>
+      <View style={{ flex: 1 }}>{body}</View>
     </View>
   );
 }

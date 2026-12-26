@@ -15,7 +15,7 @@ const b = (s: string) => Buffer.from(s).toString('base64');
 export const log: string[] = [];
 
 export function start(port: number, video?: string) {
-  const O = `http://localhost:${port}`;
+  let O = `http://localhost:${port}`;
   let tokens = 0;
   let pin = 0;
   const epg = (i: number) => {
@@ -30,6 +30,7 @@ export function start(port: number, video?: string) {
       videos: i >= 100 ? [1, 2].flatMap((s) => [1, 2, 3, 4, 5].map((e) => ({ id: `tt${1000 + i}:${s}:${e}`, title: ['Povratak', 'Željezo', 'Sinovi', 'Voda', 'Žar'][e - 1], season: s, episode: e, released: '2020-01-01T00:00:00Z', thumbnail: `${O}/img/b/${i + e + s}/`, overview: 'Kratak opis epizode.' }))) : undefined } : {}),
   });
   const srv = http.createServer((req, res) => {
+    if (req.headers.host) O = `http://${req.headers.host}`; // emulator dolazi preko 10.0.2.2
     const u = new URL(req.url!, O);
     const q = u.searchParams;
     const p = decodeURIComponent(u.pathname);

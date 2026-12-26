@@ -4,7 +4,8 @@ import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
 import { lock, setAsleep, session, useSession } from './src/lib/session';
 import { getState, hydrate, save, useStore } from './src/lib/store';
-import { FocusGroup, isTV } from './src/platform/tv';
+import { FocusMemoryCtx, useLayerFocus } from './src/platform/focus';
+import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
 import { RecordingsScreen } from './src/screens/Recordings';
@@ -94,7 +95,7 @@ export default function App() {
         <Layer on={home && !asleep}>
           <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
             <Menu tab={tab} onTab={setTab} phone={phone} />
-            <FocusGroup key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></FocusGroup>
+            <View key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></View>
           </View>
         </Layer>
         {home && !asleep ? <UpdateCard /> : null}
@@ -112,9 +113,14 @@ const Splash = () => (
     <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
   </View>
 );
-const Layer = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
-  <FocusGroup blocked={!on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusGroup>
-);
+function Layer({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const mem = useLayerFocus(on);
+  return (
+    <FocusMemoryCtx.Provider value={mem}>
+      <FocusLayer on={on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusLayer>
+    </FocusMemoryCtx.Provider>
+  );
+}
 
 function TabView({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab) {

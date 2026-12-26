@@ -1,8 +1,10 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { Text } from './Text';
+import build from '../build.json';
 import { getState } from '../lib/store';
+import { anywhere, useFocusMemory } from '../platform/focus';
 import { FocusGroup, isTV } from '../platform/tv';
 import { C } from './theme';
 
@@ -15,16 +17,21 @@ type PressProps = {
 };
 export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabled, label, style, children }: PressProps) {
   const [f, setF] = useState(false);
+  const mem = useFocusMemory();
+  const ref = useRef<any>(null);
+  useEffect(() => { if (autoFocus) mem.preferred = ref; }, [autoFocus]);
+  const attach = useCallback((el: any) => { ref.current = el; if (el && autoFocus && !isNative) focusOnMount(el); }, [autoFocus]);
   return (
     <Pressable
+      ref={attach}
       accessibilityLabel={label}
       accessibilityRole="button"
       disabled={disabled}
       focusable={!disabled}
-      {...({ hasTVPreferredFocus: autoFocus, ...(autoFocus && !isNative ? { autoFocus: true, ref: focusOnMount } : {}) } as any)}
+      {...({ hasTVPreferredFocus: autoFocus, ...(autoFocus && !isNative ? { autoFocus: true } : {}) } as any)}
       onPress={onPress}
       onLongPress={onLongPress}
-      onFocus={() => { setF(true); onFocus?.(); }}
+      onFocus={() => { setF(true); if ((build as any).debug) console.log(`FOKUS[${label ?? ''}]`); mem.last = ref; anywhere.last = ref; onFocus?.(); }}
       onBlur={() => { setF(false); onBlur?.(); }}
       style={({ pressed }) => [{ outlineWidth: 0 } as any, typeof style === 'function' ? style(f && isTV) : style, pressed && { opacity: 0.75 }]}
     >
@@ -42,7 +49,7 @@ export function Button({ title, icon, onPress, onLongPress, onFocus, autoFocus, 
   title?: string; icon?: IconName; onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; autoFocus?: boolean; primary?: boolean; active?: boolean; disabled?: boolean; small?: boolean;
 }) {
   return (
-    <Press onPress={onPress} onLongPress={onLongPress} onFocus={onFocus} autoFocus={autoFocus} disabled={disabled} label={title}
+    <Press onPress={onPress} onLongPress={onLongPress} onFocus={onFocus} autoFocus={autoFocus} disabled={disabled} label={title || icon}
       style={(f) => [s.btn, small && s.btnSmall, primary && { backgroundColor: C.ember }, active && { backgroundColor: C.emberDim }, f && s.focused, disabled && { opacity: 0.4 }]}>
       {(f) => {
         const color = f || primary ? C.onFocus : C.text;

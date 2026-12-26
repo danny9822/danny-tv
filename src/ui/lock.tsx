@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { getState, useStore } from '../lib/store';
 import { unlock, useSession } from '../lib/session';
-import { FocusGroup, isTV, useRemote } from '../platform/tv';
+import { isTV, useRemote } from '../platform/tv';
 import { Button, Empty, Icon, Press } from './kit';
 import { Text } from './Text';
 import { C } from './theme';
@@ -38,13 +38,13 @@ export function PinPad({ title, note, check }: { title: string; note?: string; c
         {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: C.ember, backgroundColor: i < v.length ? C.ember : 'transparent' }} />)}
       </View>
       <Text style={{ color: C.bad, fontSize: 13, height: 20 }}>{err}</Text>
-      <FocusGroup style={{ width: 210, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+      <View style={{ width: 210, flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '<'].map((d, i) => d ? (
           <Press key={i} autoFocus={isTV && d === '5'} label={d === '<' ? 'Obriši znamenku' : d} onPress={() => type(d)} style={(f) => ({ width: 64, height: 42, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: f ? C.focus : C.raised })}>
             {(f) => d === '<' ? <Icon name="backspace" size={18} color={f ? C.onFocus : C.text} /> : <Text style={{ color: f ? C.onFocus : C.text, fontSize: 19, fontWeight: '700' }}>{d}</Text>}
           </Press>
         ) : <View key={i} style={{ width: 64 }} />)}
-      </FocusGroup>
+      </View>
     </View>
   );
 }
