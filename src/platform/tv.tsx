@@ -20,10 +20,14 @@ export function FocusGroup({ trap, target, ...props }: ViewProps & { trap?: bool
   return <InGuide.Provider value={true}><TVFocusGuideView {...props} autoFocus destinations={target ? [target] : NONE} /></InGuide.Provider>;
 }
 
-/** Cijeli ekran ili sloj; kad nije aktivan, daljinski ne može ući u njega */
+/**
+ * Cijeli ekran ili sloj; kad nije aktivan, daljinski ne može ući u njega.
+ * Namjerno nije TVFocusGuideView: on kod focusable={false} potajno uključi autoFocus, pa se pri vraćanju
+ * na ekran bez odabranog elementa cijela aplikacija sruši (NullPointerException u getFirstFocusableView).
+ */
 export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
   if (!isTV) return <View {...props} />;
-  return <TVFocusGuideView {...props} focusable={on} />;
+  return <View {...props} collapsable={false} {...({ tvFocusable: on } as any)} />;
 }
 
 /**

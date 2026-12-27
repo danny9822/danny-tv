@@ -102,8 +102,12 @@ try:
     b = focus(); key('DPAD_DOWN'); check('filmovi: dolje u drugi red', focus() != b, focus()); key('DPAD_UP'); check('filmovi: gore pamti mjesto', focus() == b, focus())
     key('DPAD_CENTER'); time.sleep(3); shot('naslov'); check('naslov: Gledaj', focus().startswith('Gledaj'), focus())
     key('DPAD_CENTER'); time.sleep(3); shot('izvori'); key('DPAD_CENTER'); time.sleep(6); shot('film')
-    check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
-    key('BACK', 'BACK', wait=1.5); check('natrag na izvore', focus() != '', focus()); key('BACK', wait=1.5); check('natrag na naslov', focus().startswith(('Gledaj', 'Nastavi')), focus())
+    key('DPAD_CENTER') if focus() == 'Prikaži kontrole' else None; time.sleep(1); check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
+    
+    for _ in range(3):
+        if focus().startswith('Probni'): break
+        key('BACK', wait=2)
+    check('natrag na izvore', focus().startswith('Probni'), focus()); key('BACK', wait=1.5); check('natrag na naslov', focus().startswith(('Gledaj', 'Nastavi')), focus())
     key('BACK', wait=1.5); check('natrag na film', focus() == b, f'{b} / {focus()}')
     # videoteka
     go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 6); go('DPAD_UP', 'Videoteka'); key('DPAD_CENTER'); time.sleep(3); shot('videoteka')
