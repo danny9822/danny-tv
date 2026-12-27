@@ -115,6 +115,31 @@ try:
     key('DPAD_DOWN'); key('DPAD_CENTER'); time.sleep(3); key('DPAD_CENTER'); time.sleep(5)
     sh(f'am force-stop {PKG}'); time.sleep(1); sh(f'monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1'); time.sleep(16); shot('ponovno')
     e = mock_says('player'); check('nakon paljenja zadnji kanal i dalje na VLC-u', e == '3 vlc', e)
+    # ikona: aplikacija se mora otvoriti iz svakog stanja u kojem je ostavljena
+    def reopen(name, leave):
+        for n in range(2):
+            p0 = sh(f'pidof {PKG}').strip()
+            leave(); time.sleep(5); away = PKG not in sh('dumpsys activity activities | grep -m1 ResumedActivity')
+            sh(f'am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n {PKG}/.MainActivity'); time.sleep(7)
+            top = sh('dumpsys activity activities | grep -m1 ResumedActivity'); p1 = sh(f'pidof {PKG}').strip()
+            a = focus(); key('DPAD_CENTER', wait=2); key('BACK', wait=3); b = focus()
+            check(f'ikona {name} {n + 1}', away and PKG in top and p0 == p1, f'otišla {away}, gore {PKG in top}, proces {p0}->{p1}, fokus {a} -> {b}'); shot(f'ikona_{name}')
+    def leave_exit():
+        for _ in range(6):
+            key('BACK', wait=2)
+            if focus() == 'Ostani': break
+        key('DPAD_RIGHT'); check('fokus na Izađi', focus() == 'Izađi', focus()); key('DPAD_CENTER')
+    def home(): key('HOME')
+    reopen('puni_ekran_VLC', home)
+    reopen('Izadi', leave_exit)
+    def full():
+        if focus() != 'Kanal': key('DPAD_CENTER', wait=4)
+        if focus() != 'Kanal': key('DPAD_CENTER', wait=5)
+    def exo_home(): full(); key('DPAD_UP', wait=6); key('HOME')
+    reopen('puni_ekran_Exo', exo_home)
+    if os.environ.get('SAMO') == 'ikona': raise SystemExit(1 if fails else 0)
+    full()
+    while mock_says('zadnji') != '3': key('DPAD_DOWN', wait=4)
     # pauza uživo
     n0 = int(mock_says('spojeva')); key('DPAD_CENTER'); check('izbornik: do Pauza', go('DPAD_RIGHT', 'Pauza', 3), focus()); key('DPAD_CENTER'); time.sleep(12); shot('pauza')
     n1 = int(mock_says('spojeva')); check('pauza sprema prijenos', n1 == n0 + 1, f'{n0} -> {n1}')

@@ -193,8 +193,9 @@ function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone:
   // pri povratku iz punog ekrana Android na tren označi izbornik; zato se otvara tek kad fokus stvarno ostane na njemu
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!count || phone || moving) return setOpen(false);
-    const t = setTimeout(() => setOpen(true), 140);
+    if (phone || moving) return setOpen(false);
+    // između dvije stavke fokus na tren nije ni na jednoj, pa se traka zatvara tek kad ga stvarno nema
+    const t = setTimeout(() => setOpen(count > 0), count ? 140 : 90);
     return () => clearTimeout(t);
   }, [count > 0, phone, moving]);
   if (phone) {
