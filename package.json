@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.js",
   "scripts": {
+    "postinstall": "node scripts/patch-vlc.js",
     "start": "expo start",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
