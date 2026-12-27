@@ -138,21 +138,25 @@ export function LiveScreen({ channels: from, index, provider, listId, active = t
             </View>
           </View>
           {menu || !isTV ? (
-            <FocusGroup style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <Button autoFocus small icon="format-list-bulleted" title="Kanali" onPress={() => { setMenu(false); setList(true); }} />
-              {canPause ? <Button small icon={held ? 'play-arrow' : 'pause'} title={held ? 'Nastavi' : 'Pauza'} onPress={() => { setMenu(false); togglePause(); }} /> : null}
-              {shift ? <Button small icon="live-tv" title="Uživo" onPress={() => { setMenu(false); goLive(); }} /> : null}
-              <Button small icon={fav ? 'star' : 'star-border'} title={fav ? 'Makni iz favorita' : 'U favorite'} onPress={toggleFav} />
-              {ch.archiveDays && cur && provider.archiveSeek ? <Button small icon="replay" title="Od početka" onPress={() => nav.push({ name: 'play', req: archiveReq(ch, cur, provider, listId) })} /> : null}
-              {ch.archiveDays ? <Button small icon="history" title="Gledaj unatrag" onPress={() => nav.push({ name: 'catchup', ch, provider, listId })} /> : null}
-              <Button small icon="event-note" title="Raspored" onPress={() => nav.push({ name: 'schedule', ch, provider, listId })} />
-              <Button small icon="grid-view" title="Više kanala" onPress={() => nav.replace({ name: 'multi', ids: [ch.id], channels, provider, listId })} />
-              {Power ? <Button small icon="fiber-manual-record" active={!!recNow} title={recNow ? 'Snima se' : 'Snimi'} onPress={() => { setMenu(false); setPanel('rec'); }} /> : null}
-              <Button small icon="tune" title="Zvuk i slika" onPress={() => { setMenu(false); setPanel('more'); }} />
-              {Power ? <Button small icon="open-in-new" title="Vanjski player" onPress={() => { setMenu(false); setPanel('ext'); }} /> : null}
-              <Button small icon="bedtime" title={sleepLabel(sleep) ?? 'Sleep timer'} active={!!sleep} onPress={() => { setMenu(false); setPanel('sleep'); }} />
-              {!isTV ? <Button small icon="keyboard-arrow-up" title="Sljedeći" onPress={() => zap(1)} /> : null}
-              {!isTV ? <Button small icon="keyboard-arrow-down" title="Prethodni" onPress={() => zap(-1)} /> : null}
+            <FocusGroup style={{ gap: 8, marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Button autoFocus small icon="format-list-bulleted" title="Kanali" onPress={() => { setMenu(false); setList(true); }} />
+                {canPause ? <Button small icon={held ? 'play-arrow' : 'pause'} title={held ? 'Nastavi' : 'Pauza'} onPress={() => { setMenu(false); togglePause(); }} /> : null}
+                {shift ? <Button small icon="live-tv" title="Uživo" onPress={() => { setMenu(false); goLive(); }} /> : null}
+                <Button small icon="tune" title="Zvuk i slika" onPress={() => { setMenu(false); setPanel('more'); }} />
+                <Button small icon="event-note" title="Raspored" onPress={() => nav.push({ name: 'schedule', ch, provider, listId })} />
+                {ch.archiveDays ? <Button small icon="history" title="Gledaj unatrag" onPress={() => nav.push({ name: 'catchup', ch, provider, listId })} /> : null}
+                {ch.archiveDays && cur && provider.archiveSeek ? <Button small icon="replay" title="Od početka" onPress={() => nav.push({ name: 'play', req: archiveReq(ch, cur, provider, listId) })} /> : null}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Button small icon={fav ? 'star' : 'star-border'} title={fav ? 'Makni iz favorita' : 'U favorite'} onPress={toggleFav} />
+                {Power ? <Button small icon="fiber-manual-record" active={!!recNow} title={recNow ? 'Snima se' : 'Snimi'} onPress={() => { setMenu(false); setPanel('rec'); }} /> : null}
+                {Power ? <Button small icon="open-in-new" title="Vanjski player" onPress={() => { setMenu(false); setPanel('ext'); }} /> : null}
+                <Button small icon="grid-view" title="Više kanala" onPress={() => nav.replace({ name: 'multi', ids: [ch.id], channels, provider, listId })} />
+                <Button small icon="bedtime" title={sleepLabel(sleep) ?? 'Sleep timer'} active={!!sleep} onPress={() => { setMenu(false); setPanel('sleep'); }} />
+                {!isTV ? <Button small icon="keyboard-arrow-up" title="Sljedeći" onPress={() => zap(1)} /> : null}
+                {!isTV ? <Button small icon="keyboard-arrow-down" title="Prethodni" onPress={() => zap(-1)} /> : null}
+              </View>
             </FocusGroup>
           ) : null}
         </View>

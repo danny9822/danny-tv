@@ -143,7 +143,7 @@ try:
     while mock_says('zadnji') != '3': key('DPAD_DOWN', wait=4)
     # vanjski player: popis i otvaranje
     print('playeri na emulatoru:', sh("cmd package query-activities --brief -a android.intent.action.VIEW -d http://tv/a.mp4 -t 'video/*' | tail -4"))
-    key('DPAD_CENTER', wait=2); check('izbornik: do Vanjski player', go('DPAD_RIGHT', 'Vanjski player', 14), focus()); key('DPAD_CENTER', wait=2); shot('vanjski'); check('vanjski ne ruši', alive()); key('BACK', wait=2)
+    key('DPAD_CENTER', wait=2); key('DPAD_DOWN'); go('DPAD_LEFT', '(U favorite|Makni iz favorita)', 6); check('izbornik: do Vanjski player', go('DPAD_RIGHT', 'Vanjski player', 14), focus()); key('DPAD_CENTER', wait=2); shot('vanjski'); check('vanjski ne ruši', alive()); key('BACK', wait=2)
     # raspored i podsjetnik, preko alarma u drugoj aplikaciji
     key('BACK', wait=4); key('DPAD_RIGHT', wait=3); shot('raspored'); check('desno otvara raspored', focus() == 'Danas', focus())
     key('DPAD_RIGHT'); key('DPAD_DOWN'); key('DPAD_CENTER', wait=2); check('podsjeti me', focus() == 'Podsjeti me', focus()); key('DPAD_DOWN'); key('DPAD_CENTER', wait=2); shot('podsjetnik')
