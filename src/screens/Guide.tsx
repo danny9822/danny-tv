@@ -5,6 +5,8 @@ import { getState, setListPrefs, setState, toggle, useStore } from '../lib/store
 import type { Channel, ListConfig, Programme, TvProvider } from '../lib/types';
 import { Power } from '../platform/power';
 import { FocusGroup } from '../platform/tv';
+import { useSession } from '../lib/session';
+import { useBack } from '../ui/back';
 import { allowedChannels, arrange, groupLocked } from '../lib/visibility';
 import { LockedGroup, PinGate } from '../ui/lock';
 import { nowPlaying, useAccess, useActiveList, useAsync, useEpg, useNow } from '../ui/hooks';
@@ -82,6 +84,10 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
     if (last && !opened && active && getState().settings.startLast) nav.push({ name: 'live', channels: allowed, index: allowed.indexOf(last), provider, listId: cfg.id });
     opened = true;
   }, [q.data]);
+  const stop = useSession((s) => s.stop);
+  useEffect(() => { if (stop) setPlaying(undefined); }, [stop]);
+  // Natrag u vodiču prvo zaustavi kanal koji svira u kutu
+  useBack(() => { if (!playing) return false; setPlaying(undefined); return true; }, active && !menu);
   useEffect(() => { if (begin && begin.cat !== cat) setBegin(undefined); }, [cat]); // početni fokus vrijedi samo jednom
   // ponovno zaključavanje mora ugasiti i pregled zaključanog kanala
   useEffect(() => { if (playing && !allowed.includes(playing)) setPlaying(undefined); if (allowed.length && (!focus || !allowed.includes(focus))) setFocus(allowed[0]); }, [allowed]);
@@ -117,6 +123,7 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
     const done = (f: () => void) => () => { f(); setMenu(undefined); };
     const flip = (k: 'hiddenChannels' | 'lockedChannels') => done(() => setListPrefs(cfg.id, (p) => ({ [k]: toggle(p[k], c.id) })));
     return [
+      ...(playing?.id === c.id ? [{ key: 'stop', label: 'Zaustavi', icon: 'stop' as const, act: done(() => setPlaying(undefined)) }] : []),
       { key: 'f', label: favs?.includes(c.id) ? 'Makni iz favorita' : 'U favorite', icon: 'star-border', act: done(() => fav(c)) },
       ...(c.archiveDays ? [{ key: 'a', label: 'Gledaj unatrag', icon: 'history' as const, note: `${c.archiveDays} d`, act: done(() => nav.push({ name: 'catchup', ch: c, provider, listId: cfg.id })) }] : []),
       { key: 'm', label: 'Više kanala odjednom', icon: 'grid-view', act: done(() => nav.push({ name: 'multi', ids: [c.id], channels: allowed, provider, listId: cfg.id })) },

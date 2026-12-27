@@ -10,7 +10,7 @@ import { bytes, C } from '../ui/theme';
 
 export function DebridScreen() {
   const key = useStore((s) => s.debridKey);
-  return <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">{key ? <Links apiKey={key} /> : <Connect />}</ScrollView>;
+  return <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">{key ? <Links apiKey={key} /> : <Connect />}</ScrollView>;
 }
 
 export function Connect() {

@@ -26,13 +26,18 @@ export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
   return <TVFocusGuideView {...props} focusable={on} />;
 }
 
-/** Tipke daljinskog. `up` je true kad je tipka otpuštena (Android šalje i pritisak i otpuštanje). */
+/**
+ * Tipke daljinskog. Android TV običnu tipku javi tek kad se pusti (action 1), a dugi pritisak
+ * javi dvaput: na početku i na kraju. `up` je true samo za kraj dugog pritiska.
+ */
 export function useRemote(handler: (key: string, up: boolean) => void) {
   const ref = React.useRef(handler);
   ref.current = handler;
   const stable = React.useCallback((e: { eventType: string; eventKeyAction?: number }) => {
     if (e.eventType === 'focus' || e.eventType === 'blur') return; // to nisu tipke
-    ref.current(e.eventType, e.eventKeyAction === 1);
+    const long = e.eventType.startsWith('long');
+    if (!long && e.eventKeyAction === 0) return;
+    ref.current(e.eventType, long && e.eventKeyAction === 1);
   }, []);
   useTVEventHandler(stable as any);
 }

@@ -27,13 +27,14 @@ export type Route =
   | { name: 'multi'; ids: string[]; channels: Channel[]; provider: TvProvider; listId: string }
   | { name: 'recordings' }
   | { name: 'remote' }
+  | { name: 'debrid' }
   | { name: 'addList'; edit?: ListConfig }
   | { name: 'groups'; listId: string; fresh?: boolean }
   | { name: 'epgPick'; ch: Channel; listId: string; provider: TvProvider }
   | { name: 'addAddon' };
-export type Tab = 'tv' | 'vod' | 'discover' | 'debrid' | 'search' | 'settings';
+export type Tab = 'tv' | 'vod' | 'discover' | 'search' | 'settings';
 
 export type Nav = { push: (r: Route) => void; replace: (r: Route) => void; back: () => void; goTab: (t: Tab) => void };
-export const TAB_NAMES: Record<Tab, string> = { tv: 'TV', vod: 'Videoteka', discover: 'Filmovi', debrid: 'AllDebrid', search: 'Traži', settings: 'Postavke' };
+export const TAB_NAMES: Record<Tab, string> = { tv: 'TV', vod: 'Videoteka', discover: 'Filmovi', search: 'Traži', settings: 'Postavke' };
 export const NavCtx = createContext<Nav>(null as any);
 export const useNav = () => useContext(NavCtx);

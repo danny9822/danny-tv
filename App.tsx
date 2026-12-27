@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
-import { lock, setAsleep, session, useSession } from './src/lib/session';
+import { lock, setAsleep, session, stopPreview, useSession } from './src/lib/session';
 import { getState, hydrate, save, useStore } from './src/lib/store';
-import { FocusMemoryCtx, useLayerFocus } from './src/platform/focus';
+import { FocusMemoryCtx, useLayerFocus, useReturnFocus } from './src/platform/focus';
 import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
@@ -21,7 +21,7 @@ import { SearchScreen } from './src/screens/Search';
 import { AddAddonScreen, AddListScreen, EpgPickScreen, GroupsScreen, SettingsScreen } from './src/screens/Settings';
 import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
-import { Icon, Press, refreshKit, type IconName } from './src/ui/kit';
+import { Button, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
 import { PinGate } from './src/ui/lock';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
@@ -31,7 +31,6 @@ const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'tv', icon: 'live-tv' },
   { id: 'vod', icon: 'video-library' },
   { id: 'discover', icon: 'theaters' },
-  { id: 'debrid', icon: 'cloud-queue' },
   { id: 'search', icon: 'search' },
   { id: 'settings', icon: 'settings' },
 ];
@@ -69,21 +68,32 @@ export default function App() {
     back,
     goTab: setTab,
   }), []);
+  const [exit, setExit] = useState(false);
+  const onBack = useRef(() => undefined as void);
+  onBack.current = () => {
+    if (exit) setExit(false);
+    else if (handleBack()) return;
+    else if (stack.length) back();
+    else if (tab !== st.startTab) setTab(st.startTab as Tab);
+    else setExit(true);
+  };
+  // Drži Natrag: izlazak iz gledanja i gašenje prijenosa, kao u TiviMateu
+  const onLongBack = useRef(() => undefined as void);
+  onLongBack.current = () => {
+    const i = stack.findIndex((x) => ['live', 'multi', 'play'].includes(x.r.name));
+    if (i < 0 || stack[i].r.name !== 'play') { stopPreview(); setStack([]); setTab(st.startTab as Tab); } else setStack((x) => x.slice(0, i));
+  };
   useEffect(() => {
-    const go = () => {
-      if (handleBack()) return true;
-      if (stack.length) { back(); return true; }
-      if (tab !== st.startTab) { setTab(st.startTab as Tab); return true; }
-      return false;
-    };
+    const sub = Power?.addListener('longBack', () => onLongBack.current());
     if (Platform.OS === 'web') {
-      const f = (e: any) => { if (e.key === 'Escape') go(); };
+      const f = (e: any) => { if (e.key === 'Escape') onBack.current(); };
       window.addEventListener('keydown', f);
-      return () => window.removeEventListener('keydown', f);
+      return () => { window.removeEventListener('keydown', f); sub?.remove(); };
     }
-    const h = BackHandler.addEventListener('hardwareBackPress', go);
-    return () => h.remove();
-  }, [stack.length, tab, st.startTab]);
+    // jedna stalna prijava koja uvijek vraća true: Android nikad ne zatvara aplikaciju sam od sebe
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { onBack.current(); return true; });
+    return () => { h.remove(); sub?.remove(); };
+  }, []);
 
   if (!ready || !shown) return <Splash />;
   const top = stack.length - 1;
@@ -100,9 +110,24 @@ export default function App() {
         </Layer>
         {home && !asleep ? <UpdateCard /> : null}
         {stack.map((s, i) => <Layer key={s.key} on={i === top && !asleep}><Screen r={s.r} active={i === top && !asleep} /></Layer>)}
+        {exit ? <ExitAsk onStay={() => setExit(false)} /> : null}
         {asleep ? <Asleep /> : <SleepWatch />}
       </View>
     </NavCtx.Provider>
+  );
+}
+function ExitAsk({ onStay }: { onStay: () => void }) {
+  useReturnFocus();
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }]}>
+      <FocusGroup trap style={{ padding: 22, borderRadius: 12, backgroundColor: C.raised, alignItems: 'center' }}>
+        <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 }}>Izaći iz aplikacije?</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button autoFocus title="Ostani" onPress={onStay} />
+          <Button title="Izađi" onPress={() => { onStay(); stopPreview(); BackHandler.exitApp(); }} />
+        </View>
+      </FocusGroup>
+    </View>
   );
 }
 /** Učitavanje */
@@ -127,7 +152,6 @@ function TabView({ tab, active }: { tab: Tab; active: boolean }) {
     case 'tv': return <GuideScreen active={active} />;
     case 'vod': return <VodTab />;
     case 'discover': return <DiscoverScreen active={active} />;
-    case 'debrid': return <DebridScreen />;
     case 'search': return <SearchScreen />;
     case 'settings': return <SettingsScreen />;
   }
@@ -138,6 +162,7 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
     case 'live': return <LiveScreen {...r} active={active} />;
     case 'catchup': return <CatchupScreen {...r} />;
     case 'multi': return <MultiScreen {...r} active={active} />;
+    case 'debrid': return <DebridScreen />;
     case 'remote': return <RemoteScreen />;
     case 'recordings': return <RecordingsScreen />;
     case 'vod': return <VodScreen {...r} active={active} />;
