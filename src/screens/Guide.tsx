@@ -199,8 +199,9 @@ function Header({ ch, provider, listId, now, playing, name, preview }: { ch?: Ch
 /** Slika je na pozornici ispod vodiča; ovdje su samo poruke iznad nje */
 function Preview() {
   usePreviewSlot();
-  const { pb, view } = useStage();
+  const { pb, view, shift } = useStage();
   if (view !== 'preview') return null;
+  if (shift?.state === 'hold') return <Empty icon="pause" title="Pauzirano" />;
   return pb.error ? <Empty icon="error-outline" title="Kanal ne radi" /> : pb.buffering ? <Loading /> : null;
 }
 

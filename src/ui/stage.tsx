@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, Platform } from 'react-native';
+import { Animated, AppState, Easing, Platform } from 'react-native';
 import build from '../build.json';
 import type { Channel, TvProvider } from '../lib/types';
 import type { Fit } from './engine.types';
-import { Surface, usePlayback, type Playback } from './playback';
+import { Power } from '../platform/power';
+import { setChan, useStore } from '../lib/store';
+import { Surface, useMatchRate, usePlayback, type Playback } from './playback';
 import { useLayout } from './theme';
 
 /**
@@ -33,22 +35,83 @@ export function usePreviewSlot() { useEffect(() => { set({ slot: true }); return
 
 export const PREVIEW = { top: 14, right: 14, width: 277, height: 156 };
 type View_ = 'full' | 'preview' | 'off';
-const Ctx = createContext<{ pb: Playback; view: View_; fit: Fit; setFit: (f: Fit) => void; moving: boolean; landed: () => void }>(null as any);
+/** Pauza TV programa: hold = pauzirano, play = gleda se s kašnjenjem lag (ms) */
+type Shift = { key: string; n: number; state: 'hold' | 'play'; since: number; lag: number; url?: string; fresh: boolean };
+type StageValue = {
+  pb: Playback; view: View_; fit: Fit; setFit: (f: Fit) => void; moving: boolean; landed: () => void;
+  delay: number; setDelay: (ms: number) => void;
+  shift?: Shift; canPause: boolean; togglePause: () => void; goLive: () => void; notice?: string;
+};
+const Ctx = createContext<StageValue>(null as any);
 export const useStage = () => useContext(Ctx);
 
 export function StageProvider({ where, children }: { where: 'live' | 'home' | 'other'; children: React.ReactNode }) {
   const { on, slot } = useS();
   const view: View_ = !on ? 'off' : where === 'live' ? 'full' : where === 'home' && slot ? 'preview' : 'off';
   const key = view === 'off' || !on ? '' : `${on.listId}:${on.ch.id}`;
-  const pb = usePlayback(() => on!.provider.playChannel(on!.ch), key, true, true);
+  const [shiftState, setShift] = useState<Shift>();
+  const shift = shiftState?.key === key ? shiftState : undefined;
+  // dok je prvi put pauzirano, player je ugašen da oslobodi vezu, a program se sprema na disk
+  const id = !shift ? key : shift.fresh ? '' : `${key}#${shift.n}`;
+  const pb = usePlayback(() => (shift?.url ? Promise.resolve({ url: shift.url }) : on!.provider.playChannel(on!.ch)), id, true, key);
+  const rate = useStore((s) => s.settings.rate);
+  useMatchRate(pb, view === 'full' && rate === 'all', id);
   useEffect(() => { if ((build as any).debug && key) void fetch(`${(build as any).debug}/player?k=${encodeURIComponent(`${key.split(':').pop()} ${pb.kind}`)}`).catch(() => undefined); }, [key, pb.kind]);
-  const [fit, setFit] = useState<Fit>('contain');
+
+  const fit: Fit = pb.prefs.fit ?? 'contain';
+  const setFit = useCallback((f: Fit) => { if (key) setChan(key, { fit: f }); }, [key]);
+  const delay = pb.prefs.delay ?? 0;
+  const setDelay = useCallback((ms: number) => { if (key) setChan(key, { delay: ms }); }, [key]);
+  useEffect(() => { Power?.setAudioDelay(key ? delay : 0); }, [key, delay]);
+
+  const [notice, setNotice] = useState<string>();
+  const say = useCallback((t: string) => setNotice(t), []);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(undefined), 5000); return () => clearTimeout(t); }, [notice]);
+  const goLive = useCallback(() => { setShift(undefined); Power?.stopShift(); }, []);
+  // promjena kanala, izlazak ili gašenje TV-a: spremljeni dio se briše
+  useEffect(() => { if (shiftState && shiftState.key !== key) goLive(); }, [key]);
+  useEffect(() => { const a = AppState.addEventListener('change', (x) => { if (x === 'background') goLive(); }); return () => a.remove(); }, []);
+  const now = useRef(shift); now.current = shift;
+  const canPause = !!Power && !!key && !pb.error && (!!shift || !!pb.src?.url);
+  const togglePause = useCallback(() => {
+    const s = now.current;
+    if (!s) {
+      if (!Power || !on || !key || !pb.src?.url) return;
+      const n = Date.now();
+      setShift({ key, n, state: 'hold', since: n, lag: 0, fresh: true });
+      // mali razmak da pružatelj stigne zatvoriti staru vezu; neke liste dopuštaju samo jednu
+      setTimeout(async () => {
+        try {
+          const live = await on.provider.playChannel(on.ch);
+          if (now.current?.n !== n) return;
+          const url = Power!.startShift(live.url, live.headers ?? {});
+          setShift((x) => (x?.n === n ? { ...x, url } : x));
+        } catch { if (now.current?.n === n) { goLive(); say('Ovaj kanal se ne može pauzirati.'); } }
+      }, 400);
+      return;
+    }
+    if (s.state === 'play') return setShift({ ...s, state: 'hold', since: Date.now() });
+    if (!s.url) return;
+    const st = Power!.shiftState();
+    if (s.fresh && !(st.size > 0)) { goLive(); return say(st.error || 'Ovaj kanal se ne može pauzirati.'); }
+    setShift({ ...s, state: 'play', lag: s.lag + Date.now() - s.since, fresh: false });
+  }, [key, on, pb.src?.url]);
+  // ako spremanje stane dok je pauzirano, reci to odmah, a ne tek kad korisnik nastavi
+  useEffect(() => {
+    if (!shift?.url || shift.state !== 'hold') return;
+    const t = setInterval(() => {
+      const st = Power!.shiftState();
+      if (st.error && !(st.size > 0)) { goLive(); say(st.error); } else if (st.error) { clearInterval(t); say(`${st.error}. Možeš gledati dio spremljen do sada.`); }
+    }, 2000);
+    return () => clearInterval(t);
+  }, [shift?.url, shift?.state]);
+
   // dok se slika povećava ili smanjuje, vodič ostaje vidljiv ispod nje
   const [last, setLast] = useState(view);
   const [moving, setMoving] = useState(false);
   if (last !== view) { setLast(view); setMoving(last !== 'off' && view !== 'off'); }
   const landed = useCallback(() => setMoving(false), []);
-  const v = useMemo(() => ({ pb, view, fit, setFit, moving, landed }), [pb, view, fit, moving]);
+  const v = useMemo(() => ({ pb, view, fit, setFit, moving, landed, delay, setDelay, shift, canPause, togglePause, goLive, notice }), [pb, view, fit, moving, delay, shift, canPause, togglePause, notice]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 
@@ -61,7 +124,7 @@ export function StageSurface() {
   return view === 'off' ? null : <Zoom />;
 }
 function Zoom() {
-  const { pb, view, fit, moving, landed } = useStage();
+  const { pb, view, fit, moving, landed, shift, goLive } = useStage();
   const { width, height } = useLayout();
   const full = view === 'full';
   const [v] = useState(() => new Animated.Value(full ? 1 : 0));
@@ -78,7 +141,7 @@ function Zoom() {
         { translateY: at(PREVIEW.top + PREVIEW.height / 2 - height / 2, 0) },
         { scale: at(Math.min(PREVIEW.width / width, PREVIEW.height / height), 1) },
       ] }}>
-      <Surface pb={pb} live fit={full ? fit : 'contain'} onEnd={() => pb.fail('Prijenos je prekinut.')} />
+      <Surface pb={pb} live fit={full ? fit : 'contain'} paused={shift?.state === 'hold'} onEnd={() => (shift ? goLive() : pb.fail('Prijenos je prekinut.'))} />
     </Animated.View>
   );
 }

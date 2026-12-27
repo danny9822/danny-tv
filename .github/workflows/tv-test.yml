@@ -24,6 +24,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           ffmpeg -loglevel error -y -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine=440 -t 120 -c:v libx264 -preset ultrafast -b:v 800k -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/v.mp4
+          ffmpeg -loglevel error -y -i /tmp/v.mp4 -c copy -f mpegts /tmp/v.ts
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31

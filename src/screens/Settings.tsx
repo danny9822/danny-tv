@@ -177,6 +177,10 @@ function Playing() {
     <>
       <Section title="Player">
         {HAS_EXO ? <Item title="Player" note="Automatski počinje s ExoPlayerom, a VLC preuzima ako ne uspije. Player koji odabereš dok gledaš kanal pamti se samo za taj kanal"><Pick k="engine" options={[['auto', 'Automatski'], ['exo', 'ExoPlayer'], ['vlc', 'VLC']]} /></Item> : null}
+        <Toggle k="heal" title="Samopopravak smrznute slike" note="Kad slika stane, sam se ponovno spoji, a ako ne pomogne, proba drugi player" />
+        <Item title="Međuspremnik TV kanala" note="Dugačak pomaže kad kanali štekaju, ali se sporije otvaraju. Za pojedini kanal mijenja se u Zvuk i slika"><Pick k="buffer" options={[['short', 'Kratak'], ['normal', 'Normalan'], ['long', 'Dugačak']]} /></Item>
+        {Power ? <Item title="Prilagodi osvježavanje TV-a" note="Glađi pokret na 24 i 50 sličica. TV pri prebacivanju nakratko zacrni sliku"><Pick k="rate" options={[['off', 'Isključeno'], ['movies', 'Samo filmovi'], ['all', 'Filmovi i TV']]} /></Item> : null}
+        <Toggle k="showStats" title="Podaci o slici" note="Rezolucija, broj sličica i brzina veze u kutu ekrana" />
         <Item title="Koliko dugo stoji info traka"><Pick k="infoSecs" options={[[3, '3 s'], [5, '5 s'], [10, '10 s']]} /></Item>
         <Item title="Tipka gore na kanalu" note="Dolje radi obrnuto, desno vraća na zadnje gledani kanal, lijevo otvara popis"><Pick k="zapUp" options={[[-1, 'Manji broj'], [1, 'Veći broj']]} /></Item>
       </Section>

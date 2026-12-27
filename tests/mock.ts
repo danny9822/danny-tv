@@ -19,7 +19,8 @@ let lives = 0;
 let engine = '';
 let focused = { t: 0, l: '' };
 
-export function start(port: number, video?: string) {
+export function start(port: number, video?: string, ts?: string) {
+  let frozen = false;
   let O = `http://localhost:${port}`;
   let tokens = 0;
   let pin = 0;
@@ -52,6 +53,18 @@ export function start(port: number, video?: string) {
     if (p === '/player') { if (q.has('k')) engine = q.get('k')!; return raw(engine); }
     if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) focused = { t: +q.get('t')!, l: q.get('l')! }; return raw(focused.l); }
     if ((m = /^\/img\/(p|b|l)\/(\d+)\/(.*)$/.exec(p))) return raw(svg(m[3], ...({ p: [200, 300], b: [1280, 720], l: [160, 90] }[m[1]] as [number, number]), +m[2]), 'image/svg+xml');
+    if (ts && (m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) {
+      // pravi TV uživo: podaci stižu brzinom gledanja, uz 4 sekunde zalihe; kanal 4 se prvi put smrzne
+      const buf = fs.readFileSync(ts);
+      const rate = Math.floor(buf.length / 120 / 188) * 188;
+      const freeze = m[1] === '4' && !frozen;
+      if (freeze) frozen = true;
+      res.writeHead(200, { 'Content-Type': 'video/mp2t', ...cors });
+      let at = rate * 4;
+      res.write(buf.subarray(0, at));
+      const t = setInterval(() => { if (freeze && at > rate * 6) return; res.write(buf.subarray(at, at + rate)); at += rate; if (at >= buf.length) at = 0; }, 1000);
+      return void res.on('close', () => clearInterval(t));
+    }
     if (/^\/(live|movie|series|timeshift)\/ana\/tajna\//.test(p) || p === '/video.mp4') {
       if (!video) return raw('VIDEO');
       const buf = fs.readFileSync(video);
@@ -150,4 +163,4 @@ export function start(port: number, video?: string) {
   });
   return new Promise<http.Server>((r) => srv.listen(port, () => r(srv)));
 }
-if (process.argv[1]?.endsWith('mock.ts')) void start(9911, process.argv[2]);
+if (process.argv[1]?.endsWith('mock.ts')) void start(9911, process.argv[2], process.argv[3]);

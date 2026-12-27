@@ -4,6 +4,7 @@ import { Text } from '../ui/Text';
 import type { Subtitle } from '../lib/addons';
 import { getProgress, getState, saveProgress, useStore } from '../lib/store';
 import { cueAt, langName, langRank, loadCues, type Cue } from '../lib/subtitles';
+import { Power } from '../platform/power';
 import { FocusGroup, isTV, useRemote } from '../platform/tv';
 import { useBack } from '../ui/back';
 import type { EngineRef, Fit } from '../ui/engine.types';
@@ -11,7 +12,7 @@ import { Button, Press } from '../ui/kit';
 import { endsWithVideo, goToSleep, sleepGroups } from '../ui/sleep';
 import { useSession } from '../lib/session';
 import { useNav, type PlayRequest } from '../ui/nav';
-import { commonOptions, KeepAwake, PlayError, setSetting, SidePanel, Surface, usePlayback } from '../ui/playback';
+import { commonOptions, KeepAwake, PlayError, setSetting, SidePanel, StatsBox, Surface, useMatchRate, usePlayback } from '../ui/playback';
 import { C, clock } from '../ui/theme';
 import { Trailer } from '../ui/Trailer';
 
@@ -35,6 +36,14 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
   const sleep = useSession((x) => x.sleep);
   const asleep = useSession((x) => x.asleep);
   const [barFocus, setBarFocus] = useState(false);
+  const [delayMs, setDelayMs] = useState(0);
+  useEffect(() => { Power?.setAudioDelay(delayMs); }, [delayMs]);
+  useEffect(() => () => Power?.setAudioDelay(0), []);
+  const rate = useStore((s) => s.settings.rate);
+  useStore((s) => s.settings.showStats);
+  useMatchRate(pb, rate !== 'off' && !pb.src?.ytId, req.progressKey);
+  useEffect(() => () => Power?.resetRate(), []);
+  const [stay, setStay] = useState(false);
   const [target, setTarget] = useState<number | null>(null);
   const seekTimer = useRef<any>(undefined);
   const lastSave = useRef(0);
@@ -79,6 +88,9 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
   }, []);
   useEffect(() => { wake(); return () => clearTimeout(touch.current); }, []);
   const barVisible = bar || paused;
+  // zadnjih 25 sekundi epizode nudi sljedeću
+  const left = t.dur > 300 && t.pos > 0 ? Math.ceil(t.dur - t.pos) : Infinity;
+  const offer = !!req.next && !stay && !pb.error && !panel && left <= 25 && target === null;
 
   const seekBy = (d: number) => {
     if (loadAt) d = Math.abs(d) < 60 ? Math.sign(d) * 60 : d * 5; // arhiva ide po minutama
@@ -93,7 +105,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
     wake();
   };
   useRemote((k, up) => {
-    if (up || panel || pb.error || asleep) return;
+    if (up || panel || pb.error || asleep || (offer && !barVisible)) return;
     if (['playPause', 'play', 'pause'].includes(k)) { setPaused((p) => (k === 'playPause' ? !p : k === 'pause')); wake(); return; }
     if (k === 'fastForward' || k === 'longRight') return seekBy(60);
     if (k === 'rewind' || k === 'longLeft') return seekBy(-60);
@@ -103,7 +115,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
     }
     wake();
   });
-  useBack(() => { if (barVisible && !paused && !pb.error && isTV) { setBar(false); return true; } nav.back(); return true; }, !panel);
+  useBack(() => { if (offer) { setStay(true); return true; } if (barVisible && !paused && !pb.error && isTV) { setBar(false); return true; } nav.back(); return true; }, !panel);
 
   const shown = target ?? t.pos;
   const text = cues.length ? cueAt(cues, t.pos - delay) : '';
@@ -123,7 +135,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
           if (target === null) setT({ pos: base + p, dur: req.archive?.dur ?? (d || cur.current.dur) });
           if (Date.now() - lastSave.current > 15000) { lastSave.current = Date.now(); store(); }
         }}
-        onEnd={() => { store(); if (endsWithVideo()) { goToSleep(); nav.back(); } else if (req.next) req.next.go(); else nav.back(); }} />
+        onEnd={() => { store(); if (endsWithVideo()) { goToSleep(); nav.back(); } else if (req.next && !stay) req.next.go(); else nav.back(); }} />
 
       {text ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 40, right: 40, bottom: barVisible ? 122 : 30, alignItems: 'center' }}>
@@ -131,11 +143,22 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
         </View>
       ) : null}
 
-      {!pb.src?.ytId && !barVisible && !pb.error ? <Press autoFocus label="Prikaži kontrole" style={StyleSheet.absoluteFill as any} onPress={wake} /> : null}
+      {!pb.src?.ytId && !barVisible && !pb.error && !offer ? <Press autoFocus label="Prikaži kontrole" style={StyleSheet.absoluteFill as any} onPress={wake} /> : null}
       {!isTV && !pb.src?.ytId && barVisible && !pb.error ? <Press label="Sakrij kontrole" style={StyleSheet.absoluteFill as any} onPress={() => setBar(false)} /> : null}
       {pb.buffering && !pb.error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator size="large" color={C.ember} /></View> : null}
       {pb.error ? <PlayError pb={pb} onBack={nav.back} /> : null}
 
+      <StatsBox pb={pb} />
+      {offer ? (
+        <FocusGroup style={{ position: 'absolute', right: 28, bottom: barVisible ? 140 : 30, width: 350, padding: 16, borderRadius: 12, backgroundColor: 'rgba(16,19,24,0.95)' }}>
+          <Text style={{ color: C.dim, fontSize: 13, fontVariant: ['tabular-nums'] }}>Sljedeća epizoda za {Math.max(0, left)} s</Text>
+          <Text numberOfLines={2} style={{ color: C.text, fontSize: 16, fontWeight: '700', marginTop: 3, marginBottom: 12 }}>{req.next!.title}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button small primary autoFocus={!barVisible} icon="skip-next" title="Pusti odmah" onPress={() => { store(); req.next!.go(); }} />
+            <Button small title="Ne prelazi dalje" onPress={() => setStay(true)} />
+          </View>
+        </FocusGroup>
+      ) : null}
       {barVisible && !pb.error && !pb.src?.ytId ? (
         <>
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: 24, paddingBottom: 14, backgroundColor: 'rgba(8,10,13,0.75)' }}>
@@ -168,7 +191,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
         </>
       ) : null}
 
-      {panel === 'more' ? <SidePanel title="Zvuk i slika" onClose={() => setPanel(null)} groups={commonOptions(pb, fit, setFit)} /> : null}
+      {panel === 'more' ? <SidePanel title="Zvuk i slika" onClose={() => setPanel(null)} groups={commonOptions(pb, fit, setFit, delayMs, Power ? setDelayMs : undefined)} /> : null}
       {panel === 'sleep' ? <SidePanel title="Sleep timer" onClose={() => setPanel(null)} groups={sleepGroups(sleep, { label: 'Na kraju videa', value: { end: true } })} /> : null}
       {panel === 'subs' ? (
         <SidePanel title="Titlovi" onClose={() => setPanel(null)} groups={[
