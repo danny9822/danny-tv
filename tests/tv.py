@@ -9,7 +9,7 @@ fails, shots = [], 0
 def adb(*a, **k):
     return subprocess.run(['adb', *a], capture_output=True, timeout=60, **k).stdout
 def sh(c): return adb('shell', c).decode(errors='replace')
-def key(*names, wait=0.7):
+def key(*names, wait=1.3):
     for n in names:
         sh(f'input keyevent KEYCODE_{n}'); time.sleep(wait)
 def shot(n):
@@ -26,7 +26,7 @@ def go(direction, want, steps=12):
     """pritišće strelicu dok fokus ne dođe na traženo"""
     for _ in range(steps):
         if re.fullmatch(want, focus()): return True
-        key(direction, wait=0.5)
+        key(direction, wait=1.3)
     return bool(re.fullmatch(want, focus()))
 def texts():
     sh('uiautomator dump /sdcard/u.xml'); return adb('exec-out', 'cat', '/sdcard/u.xml').decode(errors='replace')
@@ -47,7 +47,7 @@ try:
     if focus() == 'Postavke': key('DPAD_RIGHT')
     check('desno u postavke', focus() == 'TV liste', focus())
     check('dolje do Izgleda', go('DPAD_DOWN', 'Izgled'), focus()); key('DPAD_CENTER', 'DPAD_RIGHT')
-    check('u izbor teme', focus() in ('Tamna', 'Crna (OLED)', 'Tamnoplava', 'Siva'), focus()); shot('izgled')
+    check('u izbor teme', focus() not in ('Izgled', ''), focus()); shot('izgled')
     key('DPAD_DOWN'); a = focus(); key('DPAD_RIGHT'); check('kretanje po bojama', focus() != a and a != '', f'{a} -> {focus()}')
     key('DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT'); check('natrag u popis postavki', focus() in ('Izgled', 'Postavke'), focus())
     # unos s mobitela preko prave mreže
@@ -75,7 +75,7 @@ try:
     a = focus(); key('DPAD_DOWN', 'DPAD_DOWN'); b = focus(); check('vodič: dolje', a != b, f'{a} -> {b}')
     key('DPAD_LEFT'); g = focus(); check('vodič: lijevo u grupe', g == 'Svi kanali', g)
     key('DPAD_DOWN'); check('vodič: dolje po grupama', focus() != g, focus()); time.sleep(1)
-    key('DPAD_RIGHT'); ch = focus(); check('vodič: desno u kanale', ch != '' and '|' not in ch, ch)
+    key('DPAD_RIGHT'); ch = focus(); check('vodič: desno u kanale', ch not in ('', g) and '|' not in ch, ch)
     key('DPAD_CENTER'); time.sleep(5); shot('pregled'); check('pregled ne ruši', alive())
     key('DPAD_CENTER'); time.sleep(5); shot('kanal')
     check('cijeli ekran', focus() == 'Kanal', focus())

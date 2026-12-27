@@ -100,13 +100,15 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
   if (q.error) return <Empty icon="cloud-off" title={`${cfg.name} nije dostupna`} text={q.error}><Button primary autoFocus title="Pokušaj ponovno" icon="refresh" onPress={q.retry} /><Button title="Postavke" onPress={() => nav.goTab('settings')} /></Empty>;
 
   const numW = st.showNumbers ? 0 : -30;
+  // ako je početni kanal u međuvremenu skriven, fokus ide na prvi koji je ostao
+  const firstId = begin?.cat === cat ? (list.some((c) => c.id === begin.id) ? begin.id : list[0]?.id) : undefined;
   const gridW = width - 60 - 168 - 196 - 24 - numW;
   const rows = (
     <FocusGroup style={{ flex: 1 }}>
       {catLocked ? <LockedGroup key={cat} /> : list.length ? (
         <FlatList key={cat + (begin?.cat === cat ? '!' : '')} data={list} initialScrollIndex={begin?.cat === cat ? Math.max(0, Math.min(list.length - 1, list.findIndex((c) => c.id === begin.id) - 3)) : 0} keyExtractor={(c, i) => c.id + i} getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
           initialNumToRender={10} maxToRenderPerBatch={10} windowSize={5} removeClippedSubviews={false}
-          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} first={begin?.id === item.id && begin.cat === cat} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
+          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} first={firstId === item.id} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
       ) : <Empty icon="star-border" title={cat === '*fav' ? 'Još nemaš favorite' : cat === '*rec' ? 'Još nisi ništa gledao' : 'Grupa je prazna'} text={cat === '*fav' ? 'Na kanalu drži tipku OK i odaberi U favorite.' : undefined} />}
     </FocusGroup>
   );
