@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
+import { listenFocus } from './focusEvents';
 
 type Ref = { current: any };
 /** Što je zadnje bilo odabrano na jednom ekranu, da se fokus vrati kad se ekran iznad njega zatvori */
@@ -34,3 +35,13 @@ export function useLayerFocus(on: boolean): FocusMemory {
   return mem;
 }
 export const useFocusMemory = () => useContext(FocusMemoryCtx);
+
+/**
+ * Fokus gumba. Na Android TV-u u staroj arhitekturi obični onFocus nikad ne stigne (React Native ga tamo preskače),
+ * pa pratimo događaje daljinskog koji nose oznaku odabranog elementa.
+ */
+export function useFocusEvents(ref: Ref, onChange: (focused: boolean) => void) {
+  const cb = useRef(onChange);
+  cb.current = onChange;
+  useEffect(() => listenFocus(ref, (f) => cb.current(f)), []);
+}

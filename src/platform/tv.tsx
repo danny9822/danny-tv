@@ -31,6 +31,7 @@ export function useRemote(handler: (key: string, up: boolean) => void) {
   const ref = React.useRef(handler);
   ref.current = handler;
   const stable = React.useCallback((e: { eventType: string; eventKeyAction?: number }) => {
+    if (e.eventType === 'focus' || e.eventType === 'blur') return; // to nisu tipke
     ref.current(e.eventType, e.eventKeyAction === 1);
   }, []);
   useTVEventHandler(stable as any);
