@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.TrafficStats
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -12,10 +13,12 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
+import java.io.File
 import java.lang.ref.WeakReference
 
 class TvPowerModule : Module() {
   private var remote: RemoteServer? = null
+  private var shift: Timeshift? = null
 
   companion object {
     private var instance: WeakReference<TvPowerModule>? = null
@@ -33,6 +36,33 @@ class TvPowerModule : Module() {
     get() = context.getSystemService(DevicePolicyManager::class.java)
   private val admin: ComponentName
     get() = ComponentName(context, SleepAdmin::class.java)
+
+  private fun shiftDir() = File(context.getExternalFilesDir(null) ?: context.filesDir, "pauza")
+
+  /** Najbliži način rada ekrana u kojem je osvježavanje višekratnik broja sličica, uz istu rezoluciju */
+  private fun pickMode(fps: Double): android.view.Display.Mode? {
+    val display = appContext.currentActivity?.windowManager?.defaultDisplay ?: return null
+    val now = display.mode
+    fun fits(rate: Float): Boolean {
+      val k = Math.round(rate / fps)
+      return k >= 1 && Math.abs(rate - k * fps) < 0.15 * k
+    }
+    if (fits(now.refreshRate)) return now
+    return display.supportedModes
+      .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight && fits(it.refreshRate) }
+      .minByOrNull { if (it.refreshRate >= 47) it.refreshRate else 1000 - it.refreshRate }
+  }
+
+  private fun setMode(id: Int) {
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread {
+      val a = activity.window.attributes
+      if (a.preferredDisplayModeId != id) {
+        a.preferredDisplayModeId = id
+        activity.window.attributes = a
+      }
+    }
+  }
 
   private fun open(intent: Intent): Boolean = try {
     val activity = appContext.currentActivity
@@ -137,6 +167,40 @@ class TvPowerModule : Module() {
       mapOf("free" to dir.usableSpace.toDouble(), "items" to list)
     }
 
+    /** ms; pozitivno znači kasniji zvuk. Čitaju je oba playera. */
+    Function("setAudioDelay") { ms: Int ->
+      System.setProperty("dannytv.audioDelay", ms.toString())
+      Unit
+    }
+
+    /** Vraća osvježavanje na koje se TV prebacuje ili 0 ako takvog nema */
+    Function("matchRate") { fps: Double ->
+      val mode = pickMode(fps)
+      if (mode != null) setMode(mode.modeId)
+      (mode?.refreshRate ?: 0f).toDouble()
+    }
+
+    Function("resetRate") { setMode(0) }
+
+    Function("screenRate") { (appContext.currentActivity?.windowManager?.defaultDisplay?.refreshRate ?: 0f).toDouble() }
+
+    Function("rxBytes") { TrafficStats.getUidRxBytes(android.os.Process.myUid()).toDouble() }
+
+    Function("startShift") { url: String, headers: Map<String, String> ->
+      shift?.stop()
+      val s = Timeshift(url, headers, shiftDir())
+      shift = s
+      s.url()
+    }
+
+    Function("shiftState") { mapOf("size" to (shift?.size() ?: 0L).toDouble(), "error" to (shift?.error() ?: "")) }
+
+    Function("stopShift") {
+      shift?.stop()
+      shift = null
+      Unit
+    }
+
     Function("version") {
       context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }
@@ -180,6 +244,7 @@ class TvPowerModule : Module() {
 
     OnDestroy {
       remote?.stop()
+      shift?.stop()
     }
 
     /** true ako je TV poslan u mirovanje; inače aplikacija samo ode u pozadinu */

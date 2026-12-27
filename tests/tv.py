@@ -42,7 +42,7 @@ def go(direction, want, steps=12):
 def texts():
     sh('uiautomator dump /sdcard/u.xml'); return adb('exec-out', 'cat', '/sdcard/u.xml').decode(errors='replace')
 
-mock = subprocess.Popen(['npx', 'tsx', 'tests/mock.ts', '/tmp/v.mp4'], start_new_session=True)
+mock = subprocess.Popen(['npx', 'tsx', 'tests/mock.ts', '/tmp/v.mp4', '/tmp/v.ts'], start_new_session=True)
 time.sleep(4)
 try:
     print(adb('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'))
@@ -104,7 +104,7 @@ try:
     e = mock_says('player'); check('VLC je na ovom kanalu', e == '3 vlc', e)
     key('DPAD_UP'); time.sleep(4); e = mock_says('player'); check('susjedni kanal ostaje na ExoPlayeru', e == '2 exo', e)
     key('DPAD_DOWN'); time.sleep(5); e = mock_says('player'); check('povratkom opet VLC', e == '3 vlc', e)
-    key('DPAD_LEFT'); time.sleep(1); shot('popis'); a = focus(); key('DPAD_DOWN'); check('popis kanala', focus() != a and a != 'Kanal', f'{a} -> {focus()}')
+    key('DPAD_LEFT'); time.sleep(3); shot('popis'); a = focus(); key('DPAD_DOWN'); check('popis kanala', focus() != a and a != 'Kanal', f'{a} -> {focus()}')
     key('BACK'); time.sleep(1); check('natrag na kanal', focus() == 'Kanal', focus())
     n0 = mock_says('spojeva'); film('zoom_out', 'BACK'); shot('natrag_odmah'); time.sleep(4); check('mali pregled bez novog spajanja', mock_says('spojeva') == n0, f"{n0} -> {mock_says('spojeva')}"); shot('natrag'); check('natrag na isti kanal u vodiču', focus() == ch, f'{ch} / {focus()}')
     key('BACK'); time.sleep(1); check('natrag gasi pregled, ne izlazi', focus() == ch, focus()); shot('zaustavljeno')
@@ -115,6 +115,43 @@ try:
     key('DPAD_DOWN'); key('DPAD_CENTER'); time.sleep(3); key('DPAD_CENTER'); time.sleep(5)
     sh(f'am force-stop {PKG}'); time.sleep(1); sh(f'monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1'); time.sleep(16); shot('ponovno')
     e = mock_says('player'); check('nakon paljenja zadnji kanal i dalje na VLC-u', e == '3 vlc', e)
+    # ikona: aplikacija se mora otvoriti iz svakog stanja u kojem je ostavljena
+    def reopen(name, leave):
+        for n in range(2):
+            p0 = sh(f'pidof {PKG}').strip()
+            leave(); time.sleep(5); away = PKG not in sh('dumpsys activity activities | grep -m1 ResumedActivity')
+            sh(f'am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n {PKG}/.MainActivity'); time.sleep(7)
+            top = sh('dumpsys activity activities | grep -m1 ResumedActivity'); p1 = sh(f'pidof {PKG}').strip()
+            a = focus(); key('DPAD_CENTER', wait=2); key('BACK', wait=3); b = focus()
+            check(f'ikona {name} {n + 1}', away and PKG in top and p0 == p1, f'otišla {away}, gore {PKG in top}, proces {p0}->{p1}, fokus {a} -> {b}'); shot(f'ikona_{name}')
+    def leave_exit():
+        for _ in range(6):
+            key('BACK', wait=2)
+            if focus() == 'Ostani': break
+        key('DPAD_RIGHT'); check('fokus na Izađi', focus() == 'Izađi', focus()); key('DPAD_CENTER')
+    def home(): key('HOME')
+    reopen('puni_ekran_VLC', home)
+    reopen('Izadi', leave_exit)
+    def full():
+        if focus() != 'Kanal': key('DPAD_CENTER', wait=4)
+        if focus() != 'Kanal': key('DPAD_CENTER', wait=5)
+    def exo_home(): full(); key('DPAD_UP', wait=6); key('HOME')
+    reopen('puni_ekran_Exo', exo_home)
+    if os.environ.get('SAMO') == 'ikona': raise SystemExit(1 if fails else 0)
+    full()
+    while mock_says('zadnji') != '3': key('DPAD_DOWN', wait=4)
+    # pauza uživo
+    n0 = int(mock_says('spojeva')); key('DPAD_CENTER'); check('izbornik: do Pauza', go('DPAD_RIGHT', 'Pauza', 3), focus()); key('DPAD_CENTER'); time.sleep(12); shot('pauza')
+    n1 = int(mock_says('spojeva')); check('pauza sprema prijenos', n1 == n0 + 1, f'{n0} -> {n1}')
+    key('DPAD_CENTER'); time.sleep(6); shot('nastavak'); key('DPAD_CENTER'); time.sleep(1); shot('nastavak_izbornik'); check('nastavak s diska', int(mock_says('spojeva')) == n1 and alive(), mock_says('spojeva'))
+    check('izbornik: do Uživo', go('DPAD_RIGHT', 'Uživo', 5), focus()); key('DPAD_CENTER'); time.sleep(6); check('opet uživo', int(mock_says('spojeva')) == n1 + 1, mock_says('spojeva')); shot('uzivo')
+    # podaci o slici i pomak zvuka
+    key('DPAD_CENTER'); go('DPAD_RIGHT', 'Zvuk i slika', 9); key('DPAD_CENTER'); time.sleep(1); check('do Zvuk kasnije', go('DPAD_DOWN', 'Zvuk kasnije', 16), focus()); key('DPAD_CENTER', 'DPAD_CENTER')
+    check('do Rezolucija', go('DPAD_DOWN', 'Rezolucija i brzina veze', 8), focus()); key('DPAD_CENTER'); time.sleep(1); shot('panel'); key('BACK'); time.sleep(9); shot('podaci_vlc')
+    key('DPAD_UP'); time.sleep(10); shot('podaci_exo'); key('DPAD_DOWN'); time.sleep(4)
+    # kanal 4 se smrzne nakon par sekundi
+    key('DPAD_DOWN'); time.sleep(5); n0 = int(mock_says('spojeva')); time.sleep(24); n1 = int(mock_says('spojeva')); check('smrznut kanal se sam obnovi', n1 > n0 and on_screen() == '4', f'{n0} -> {n1}'); shot('obnovljen'); time.sleep(12); check('nakon obnove miruje', int(mock_says('spojeva')) == n1, mock_says('spojeva'))
+    key('DPAD_UP'); time.sleep(5)
     key('BACK'); time.sleep(3); check('iz punog ekrana u vodič', focus() == ch, focus())
     # filmovi iz dodataka
     go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 5); check('izbornik iz vodiča', focus() in ('TV', 'Videoteka', 'Filmovi', 'Traži', 'Postavke'), focus())

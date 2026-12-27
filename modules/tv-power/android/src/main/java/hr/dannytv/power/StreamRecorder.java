@@ -50,6 +50,7 @@ public class StreamRecorder {
     int fails = 0;
     String error = null;
     try (OutputStream out = new FileOutputStream(file, true)) {
+      space();
       while (active() && fails < MAX_FAILS) {
         long before = file.length();
         boolean known = mediaUrl != null;

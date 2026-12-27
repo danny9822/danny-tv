@@ -10,6 +10,14 @@ type Native = {
   removeAdmin(): void;
   addListener(event: 'longBack', cb: () => void): { remove(): void };
   sleepNow(): boolean;
+  setAudioDelay(ms: number): void;
+  matchRate(fps: number): number;
+  resetRate(): void;
+  screenRate(): number;
+  rxBytes(): number;
+  startShift(url: string, headers: Record<string, string>): string;
+  shiftState(): { size: number; error: string };
+  stopShift(): void;
   version(): string;
   canInstall(): boolean;
   openInstallSettings(): boolean;

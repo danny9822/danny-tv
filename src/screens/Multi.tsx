@@ -77,7 +77,7 @@ export function MultiScreen({ ids, channels, provider, listId, active }: { ids: 
 }
 
 function Tile({ listId, ch, w, h, on, loud, first, provider, onFocus, onPress }: { listId: string; ch: Channel; w: number; h: number; on: boolean; loud: boolean; first: boolean; provider: TvProvider; onFocus: () => void; onPress: () => void }) {
-  const pb = usePlayback(() => provider.playChannel(ch), `${listId}:${ch.id}`, true, true);
+  const pb = usePlayback(() => provider.playChannel(ch), `${listId}:${ch.id}`, true, `${listId}:${ch.id}`);
   const [af] = useState(first); // fokus samo pri dodavanju
   return (
     <Press autoFocus={af} label={ch.name} onFocus={onFocus} onPress={onPress} style={{ width: w, height: h, borderWidth: 3, borderColor: loud ? C.ember : '#000', overflow: 'hidden', backgroundColor: '#000' }}>

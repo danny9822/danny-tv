@@ -3,9 +3,17 @@ import { Platform, View } from 'react-native';
 import Video, { SelectedTrackType, type VideoRef } from 'react-native-video';
 // @ts-ignore izravno player, bez starih ikona i kontrola koje paket nudi uz njega
 import VLCPlayer from 'react-native-vlc-media-player/VLCPlayer';
-import type { EngineProps, EngineRef, Track } from './engine.types';
+import type { EngineProps, EngineRef, Track, VideoStats } from './engine.types';
 
 export const HAS_EXO = Platform.OS === 'android';
+
+const stats = (d: any): VideoStats | undefined => (d.vw > 0 || d.vframes > 0 ? { w: d.vw ?? 0, h: d.vh ?? 0, fps: d.vfps > 0 ? d.vfps : 0, codec: d.vcodec ?? '', frames: d.vframes ?? 0 } : undefined);
+const EXO_LIVE = {
+  short: { minBufferMs: 3000, maxBufferMs: 15000, bufferForPlaybackMs: 500, bufferForPlaybackAfterRebufferMs: 1500 },
+  normal: { minBufferMs: 8000, maxBufferMs: 30000, bufferForPlaybackMs: 1200, bufferForPlaybackAfterRebufferMs: 3000 },
+  long: { minBufferMs: 25000, maxBufferMs: 60000, bufferForPlaybackMs: 5000, bufferForPlaybackAfterRebufferMs: 8000 },
+};
+const VLC_LIVE = { short: 600, normal: 1500, long: 5000 };
 
 export const Engine = forwardRef<EngineRef, EngineProps>((p, ref) =>
   HAS_EXO && p.kind === 'exo' ? <Exo {...p} ref={ref} /> : <Vlc {...p} ref={ref} />);
@@ -20,9 +28,9 @@ const Exo = forwardRef<EngineRef, EngineProps>((p, ref) => {
     ...(p.startAt ? { startPosition: Math.floor(p.startAt * 1000) } : {}),
     ...(/\.m3u8(\?|$)/i.test(p.url) ? { type: 'm3u8' } : /\.mpd(\?|$)/i.test(p.url) ? { type: 'mpd' } : {}),
     bufferConfig: p.live
-      ? { minBufferMs: 8000, maxBufferMs: 30000, bufferForPlaybackMs: 1200, bufferForPlaybackAfterRebufferMs: 3000 }
+      ? EXO_LIVE[p.buffer ?? 'normal']
       : { minBufferMs: 20000, maxBufferMs: 60000, bufferForPlaybackMs: 2000, bufferForPlaybackAfterRebufferMs: 4000 },
-  }), [p.url, hdr, p.live]);
+  }), [p.url, hdr, p.live, p.buffer]);
   const dur = useRef(0);
   const name = (t: any, i: number) => [t.language && t.language !== 'und' ? t.language : '', t.title].filter(Boolean).join(' · ') || `Zapis ${i + 1}`;
   const audio = useRef<Track[]>([]);
@@ -50,7 +58,7 @@ const Exo = forwardRef<EngineRef, EngineProps>((p, ref) => {
       }}
       onAudioTracks={(d) => { audio.current = d.audioTracks.map((t, i) => ({ id: t.index ?? i, name: name(t, i) })); report(); }}
       onTextTracks={(d) => { text.current = d.textTracks.map((t, i) => ({ id: t.index ?? i, name: name(t, i) })); report(); }}
-      onProgress={(d) => p.onTime?.(d.currentTime, dur.current)}
+      onProgress={(d) => p.onTime?.(d.currentTime, dur.current, stats(d))}
       onBuffer={(d) => p.onBuffer?.(d.isBuffering)}
       onError={(e) => p.onError?.(e?.error?.errorString ?? 'Greška u reprodukciji')}
       onEnd={p.onEnd}
@@ -68,7 +76,7 @@ const Vlc = forwardRef<EngineRef, EngineProps>((p, ref) => {
   const hdr = JSON.stringify(p.headers ?? {});
   const source = useMemo(() => {
     const h = JSON.parse(hdr);
-    const o = [`--network-caching=${p.live ? 1500 : 3000}`];
+    const o = [`--network-caching=${p.live ? VLC_LIVE[p.buffer ?? 'normal'] : 3000}`];
     if (h['User-Agent']) o.push(`--http-user-agent=${h['User-Agent']}`);
     if (h.Referer) o.push(`--http-referrer=${h.Referer}`);
     // Paket na Androidu zbog buga preskače zadnju opciju, zato je zadnja ponovljena.
@@ -101,7 +109,7 @@ const Vlc = forwardRef<EngineRef, EngineProps>((p, ref) => {
             if (p.startAt) v.current?.seek(p.startAt / dur.current);
           }
           p.onBuffer?.(false);
-          p.onTime?.(d.currentTime / 1000, dur.current);
+          p.onTime?.(d.currentTime / 1000, dur.current, stats(d));
         }}
         onBuffering={() => p.onBuffer?.(true)}
         onPlaying={() => p.onBuffer?.(false)}

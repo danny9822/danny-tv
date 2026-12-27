@@ -12,7 +12,11 @@ export type Progress = {
   key: string; pos: number; dur: number; at: number; title: string; subtitle?: string; poster?: string;
   meta?: { type: string; id: string; videoId?: string };
 };
+/** Što je korisnik namjestio na pojedinom kanalu */
+export type ChannelPrefs = { fit?: 'contain' | 'cover' | 'fill'; buffer?: 'short' | 'normal' | 'long'; delay?: number; audio?: Partial<Record<'exo' | 'vlc', string>> };
 export type Settings = {
+  buffer: 'short' | 'normal' | 'long';
+  heal: boolean; showStats: boolean; rate: 'off' | 'movies' | 'all';
   engine: 'auto' | 'exo' | 'vlc';
   trailers: boolean;
   trailerSound: boolean;
@@ -51,13 +55,14 @@ export type State = {
   multi: Record<string, string[]>;
   /** player koji je korisnik sam odabrao, po kanalu (lista:kanal) */
   engines: Record<string, 'exo' | 'vlc'>;
+  chan: Record<string, ChannelPrefs>;
   pin?: string;
   settings: Settings;
 };
 
 const DEFAULT: State = {
-  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {},
-  settings: { engine: 'auto', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
+  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {},
+  settings: { engine: 'auto', buffer: 'normal', heal: true, showStats: false, rate: 'movies', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
     showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: -1,
     startTab: 'tv', hiddenTabs: [], epgOffset: 0, guideHours: 2,
@@ -132,6 +137,8 @@ export const getProgress = (key: string) => state.progress.find((p) => p.key ===
 export const setListPrefs = (id: string, fn: (p: ListPrefs) => Partial<ListPrefs>) =>
   setState((s) => ({ listPrefs: { ...s.listPrefs, [id]: { ...s.listPrefs[id], ...fn(s.listPrefs[id] ?? {}) } } }));
 
+export const setChan = (key: string, p: ChannelPrefs) => setState((s) => ({ chan: { ...s.chan, [key]: { ...s.chan[key], ...p } } }));
+
 export function channelWatched(listId: string, id: string) {
   setState((s) => ({
     ...(s.lastChannel[listId] && s.lastChannel[listId] !== id ? { prevChannel: { ...s.prevChannel, [listId]: s.lastChannel[listId] } } : {}),
@@ -146,13 +153,14 @@ export function removeList(id: string) {
     lists: s.lists.filter((l) => l.id !== id), activeList: s.activeList === id ? undefined : s.activeList,
     favChannels: drop(s.favChannels), favVod: drop(s.favVod), recent: drop(s.recent), lastChannel: drop(s.lastChannel), prevChannel: drop(s.prevChannel), listPrefs: drop(s.listPrefs),
     engines: Object.fromEntries(Object.entries(s.engines).filter(([k]) => !k.startsWith(id + ':'))),
+    chan: Object.fromEntries(Object.entries(s.chan).filter(([k]) => !k.startsWith(id + ':'))),
     progress: s.progress.filter((p) => !p.key.startsWith(id + ':')),
     settings: { ...s.settings, lockedLists: s.settings.lockedLists.filter((x) => x !== id) },
   }));
 }
 export const isListLocked = (id: string) => !!state.pin && !isUnlocked() && state.settings.lockedLists.includes(id);
 
-const BACKUP = ['lists', 'activeList', 'addons', 'debridKey', 'favChannels', 'favVod', 'library', 'progress', 'recent', 'lastChannel', 'listPrefs', 'multi', 'engines', 'settings'] as const;
+const BACKUP = ['lists', 'activeList', 'addons', 'debridKey', 'favChannels', 'favVod', 'library', 'progress', 'recent', 'lastChannel', 'listPrefs', 'multi', 'engines', 'chan', 'settings'] as const;
 /** Sve osim PIN-a. Sadrži i lozinke lista, pa korisnik mora čuvati datoteku. */
 export const makeBackup = () => JSON.stringify({ app: 'danny-tv', v: 1, data: Object.fromEntries(BACKUP.map((k) => [k, state[k]])) });
 export function restoreBackup(b: any) {
