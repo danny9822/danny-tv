@@ -24,6 +24,7 @@ export type Route =
   | { name: 'meta'; type: string; id: string; preview?: Meta }
   | { name: 'streams'; meta: Meta; videoId: string; title: string; like?: import('../lib/addons').Stream }
   | { name: 'catchup'; ch: Channel; provider: TvProvider; listId: string }
+  | { name: 'schedule'; ch: Channel; provider: TvProvider; listId: string }
   | { name: 'multi'; ids: string[]; channels: Channel[]; provider: TvProvider; listId: string }
   | { name: 'recordings' }
   | { name: 'remote' }

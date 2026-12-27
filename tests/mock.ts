@@ -47,11 +47,12 @@ export function start(port: number, video?: string, ts?: string) {
     if (req.method === 'OPTIONS') return raw('');
     let m;
     if (p === '/mjesto') { if (q.has('y')) place = `${q.get('y')} ${q.get('h')}`; return raw(place); }
+    if (p === '/dnevnik') { console.log('DNEVNIK', new Date().toISOString().slice(17, 23), q.get('t')); return raw(''); }
     if (p === '/zadnji') return raw(lastLive);
     if ((m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) { lastLive = m[1]; lives++; }
     if (p === '/spojeva') return raw(String(lives));
     if (p === '/player') { if (q.has('k')) engine = q.get('k')!; return raw(engine); }
-    if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) focused = { t: +q.get('t')!, l: q.get('l')! }; return raw(focused.l); }
+    if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) { focused = { t: +q.get('t')!, l: q.get('l')! }; console.log('FOKUS', new Date().toISOString().slice(17, 23), q.get('l')); } return raw(focused.l); }
     if ((m = /^\/img\/(p|b|l)\/(\d+)\/(.*)$/.exec(p))) return raw(svg(m[3], ...({ p: [200, 300], b: [1280, 720], l: [160, 90] }[m[1]] as [number, number]), +m[2]), 'image/svg+xml');
     if (ts && (m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) {
       // pravi TV uživo: podaci stižu brzinom gledanja, uz 4 sekunde zalihe; kanal 4 se prvi put smrzne

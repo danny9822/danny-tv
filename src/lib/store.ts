@@ -36,6 +36,8 @@ export type Settings = {
   // roditeljska zaštita
   lockSettings: boolean; lockAdult: boolean; lockedLists: string[]; lockedTabs: string[]; relock: number;
 };
+/** Podsjetnik na emisiju: samo obavijest ili i prebacivanje na kanal */
+export type Reminder = { id: string; listId: string; chId: string; chName: string; logo?: string; title: string; start: number; stop: number; mode: 'remind' | 'switch' };
 export type State = {
   ready: boolean;
   lists: ListConfig[];
@@ -56,6 +58,7 @@ export type State = {
   /** player koji je korisnik sam odabrao, po kanalu (lista:kanal) */
   engines: Record<string, 'exo' | 'vlc'>;
   chan: Record<string, ChannelPrefs>;
+  reminders: Reminder[];
   pin?: string;
   /** broj prihvaćene verzije uvjeta */
   terms?: number;
@@ -63,7 +66,7 @@ export type State = {
 };
 
 const DEFAULT: State = {
-  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {},
+  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {}, reminders: [],
   settings: { engine: 'auto', buffer: 'normal', heal: true, showStats: false, rate: 'movies', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
     showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: -1,
@@ -155,6 +158,7 @@ export function removeList(id: string) {
     lists: s.lists.filter((l) => l.id !== id), activeList: s.activeList === id ? undefined : s.activeList,
     favChannels: drop(s.favChannels), favVod: drop(s.favVod), recent: drop(s.recent), lastChannel: drop(s.lastChannel), prevChannel: drop(s.prevChannel), listPrefs: drop(s.listPrefs),
     engines: Object.fromEntries(Object.entries(s.engines).filter(([k]) => !k.startsWith(id + ':'))),
+    reminders: s.reminders.filter((r) => r.listId !== id),
     chan: Object.fromEntries(Object.entries(s.chan).filter(([k]) => !k.startsWith(id + ':'))),
     progress: s.progress.filter((p) => !p.key.startsWith(id + ':')),
     settings: { ...s.settings, lockedLists: s.settings.lockedLists.filter((x) => x !== id) },

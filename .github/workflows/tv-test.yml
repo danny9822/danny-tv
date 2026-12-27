@@ -33,7 +33,7 @@ jobs:
           profile: tv_1080p
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: SAMO=${{ github.ref_name == 'proba/ikona' && 'ikona' || 'sve' }} timeout 1100 python3 tests/tv.py; adb emu kill || true
+          script: SAMO=${{ github.ref_name == 'proba/ikona' && 'ikona' || github.ref_name == 'proba/fokus' && 'fokus' || 'sve' }} timeout 1100 python3 tests/tv.py; adb emu kill || true
         timeout-minutes: 25
       - name: Slike u granu proba-slike
         if: always()

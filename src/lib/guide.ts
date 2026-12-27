@@ -32,7 +32,7 @@ export async function parseXmltv(xml: string, wanted: Set<string> | ((c: GuideCh
   const want = typeof wanted === 'function' ? wanted(channels) : wanted;
   const programmes = new Map<string, Programme[]>();
   let pos = xml.indexOf('<programme');
-  let n = 0;
+  let at = Date.now();
   while (pos >= 0) {
     const end = xml.indexOf('</programme>', pos);
     if (end < 0) break;
@@ -42,7 +42,7 @@ export async function parseXmltv(xml: string, wanted: Set<string> | ((c: GuideCh
     if (want.has(id)) {
       const start = xmltvTime(/start="([^"]*)"/.exec(head)?.[1] ?? '');
       const stop = xmltvTime(/stop="([^"]*)"/.exec(head)?.[1] ?? '');
-      if (stop > now - pastHours(id) * 3600e3 && start < now + 36 * 3600e3) {
+      if (stop > now - pastHours(id) * 3600e3 && start < now + 72 * 3600e3) {
         const body = xml.slice(headEnd + 1, end);
         const list = programmes.get(id) ?? [];
         list.push({
@@ -54,10 +54,28 @@ export async function parseXmltv(xml: string, wanted: Set<string> | ((c: GuideCh
       }
     }
     pos = xml.indexOf('<programme', end);
-    if (++n % 3000 === 0) await new Promise((r) => setTimeout(r, 0)); // ne blokiraj sučelje
+    if (Date.now() - at > 7) { await new Promise((r) => setTimeout(r, 0)); at = Date.now(); } // sučelje mora stići nacrtati svaku sličicu
   }
   for (const l of programmes.values()) l.sort((a, b) => a.start - b.start);
   return { programmes, channels };
+}
+
+/** Raspakira u malim komadima, da se sučelje za to vrijeme ne zaledi */
+export async function gunzip(data: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const z = new pako.Inflate();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  (z as any).onData = (c: Uint8Array) => { parts.push(c); size += c.length; };
+  let at = Date.now();
+  for (let i = 0; i < data.length; i += 32768) {
+    z.push(data.subarray(i, i + 32768), i + 32768 >= data.length);
+    if (z.err) throw new Error('EPG datoteka je oštećena.');
+    if (Date.now() - at > 7) { await new Promise((r) => setTimeout(r, 0)); at = Date.now(); }
+  }
+  const out = new Uint8Array(size);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
 }
 
 /** Vlastiti EPG (XMLTV link) za jednu listu */
@@ -71,7 +89,7 @@ export class XmlGuide {
     this.data ??= (async () => {
       const all = await this.list();
       let bytes = await getBytes(this.url, { 'User-Agent': PLAYER_UA }, 180000);
-      if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = pako.ungzip(bytes);
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes);
       const xml = new TextDecoder('utf-8').decode(bytes);
       const match = new Map<string, string>();
       const days = new Map<string, number>();

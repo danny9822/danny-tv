@@ -1,4 +1,4 @@
-import { findNodeHandle, Platform, TVEventHandler } from 'react-native';
+import { findNodeHandle, Platform, TVEventHandler, unstable_batchedUpdates } from 'react-native';
 
 type Listener = (focused: boolean) => void;
 /** Treba li pratiti događaje daljinskog umjesto onFocus/onBlur */
@@ -11,8 +11,11 @@ function onEvent(e: any) {
   if (e?.eventType !== 'focus' || typeof e.tag !== 'number' || e.tag === current) return;
   const old = current;
   current = e.tag;
-  listeners.get(old)?.(false);
-  listeners.get(current)?.(true);
+  // sve posljedice jednog pomaka crtaju se odjednom, a ne svaka posebno
+  unstable_batchedUpdates(() => {
+    listeners.get(old)?.(false);
+    listeners.get(current)?.(true);
+  });
 }
 if (REMOTE_FOCUS) (TVEventHandler as any).addListener(onEvent);
 

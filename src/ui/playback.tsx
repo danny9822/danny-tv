@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useKeepAwake } from 'expo-keep-awake';
 import { getState, setChan, setState, useStore, type ChannelPrefs } from '../lib/store';
@@ -181,7 +181,7 @@ export function Surface({ pb, engineRef, paused, muted, fit, live, shared, start
 
 export const KeepAwake = () => { useKeepAwake(); return null; };
 
-export type Option = { key: string; label: string; note?: string; on?: boolean; icon?: IconName; act: () => void };
+export type Option = { key: string; label: string; note?: string; on?: boolean; icon?: IconName; img?: string; act: () => void };
 /** Bočni izbornik u playeru (titlovi, zvuk, player) */
 export function SidePanel({ title, groups, onClose }: { title: string; groups: { title?: string; items: Option[] }[]; onClose: () => void }) {
   useReturnFocus();
@@ -204,7 +204,7 @@ export function SidePanel({ title, groups, onClose }: { title: string; groups: {
                   <Press key={o.key} onPress={o.act} autoFocus={af} label={o.label} style={(f) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, minHeight: 38, borderRadius: 7, backgroundColor: f ? C.focus : 'transparent' })}>
                     {(f) => (
                       <>
-                        <View style={{ width: 18 }}>{o.on ? <Icon name="check" size={17} color={f ? C.onFocus : C.ember} /> : o.icon ? <Icon name={o.icon} size={17} color={f ? C.onFocus : C.dim} /> : null}</View>
+                        <View style={{ width: o.img ? 30 : 18 }}>{o.img ? <Image source={{ uri: o.img }} style={{ width: 28, height: 28, borderRadius: 6 }} /> : o.on ? <Icon name="check" size={17} color={f ? C.onFocus : C.ember} /> : o.icon ? <Icon name={o.icon} size={17} color={f ? C.onFocus : C.dim} /> : null}</View>
                         <Text numberOfLines={1} style={{ flex: 1, color: f ? C.onFocus : C.text, fontSize: 14 }}>{o.label}</Text>
                         {o.note ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.faint, fontSize: 11, maxWidth: 110 }}>{o.note}</Text> : null}
                       </>
@@ -290,13 +290,14 @@ export function useMatchRate(pb: Playback, on: boolean, id: string) {
   }, [on, id, pb.src?.url]);
 }
 
-export const PlayError = ({ pb, onBack }: { pb: Playback; onBack: () => void }) => (
+export const PlayError = ({ pb, onBack, onExternal }: { pb: Playback; onBack: () => void; onExternal?: () => void }) => (
   <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
     <Icon name="error-outline" size={36} color={C.bad} />
     <Text style={{ color: C.text, fontSize: 17, fontWeight: '600', marginTop: 8 }}>Reprodukcija nije uspjela</Text>
     <Text style={{ color: C.dim, fontSize: 13, marginTop: 6, marginBottom: 16, textAlign: 'center', maxWidth: 460 }}>{pb.error}</Text>
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <Button title="Pokušaj ponovno" icon="refresh" primary autoFocus onPress={pb.retry} />
+      {onExternal ? <Button title="Vanjski player" icon="open-in-new" onPress={onExternal} /> : null}
       <Button title="Natrag" onPress={onBack} />
     </View>
   </View>

@@ -17,6 +17,8 @@ export function FocusGroup({ trap, target, ...p }: ViewProps & { trap?: boolean;
 }
 export const FocusLayer = ({ on, ...p }: ViewProps & { on: boolean }) => <View {...p} {...data(on ? {} : { blocked: '1' })} />;
 
+/** Dok je preko svega otvoreno pitanje, ekrani ispod ne smiju reagirati na tipke */
+export const remoteLock = { on: false };
 const KEYS: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select' };
 const subs = new Set<(k: string, up: boolean) => void>();
 
@@ -69,8 +71,8 @@ window.addEventListener('keydown', (e) => {
   if (!k) return;
   const typing = (e.target as HTMLElement)?.tagName === 'INPUT';
   if (typing && (k === 'left' || k === 'right')) return;
-  subs.forEach((f) => f(k, false));
-  if (k !== 'select') { e.preventDefault(); move(k); }
+  if (k !== 'select') { e.preventDefault(); move(k); } // kao na Androidu: prvo se pomakne fokus, pa stigne tipka
+  if (!remoteLock.on) subs.forEach((f) => f(k, false));
 });
 export function useRemote(handler: (key: string, up: boolean) => void) {
   const ref = React.useRef(handler);

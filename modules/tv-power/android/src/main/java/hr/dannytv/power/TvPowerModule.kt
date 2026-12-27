@@ -21,6 +21,7 @@ class TvPowerModule : Module() {
   private var shift: Timeshift? = null
 
   companion object {
+    @Volatile var foreground = false
     private var instance: WeakReference<TvPowerModule>? = null
 
     fun emitLongBack(): Boolean {
@@ -83,7 +84,11 @@ class TvPowerModule : Module() {
 
     OnCreate {
       instance = WeakReference(this@TvPowerModule)
+      foreground = true
     }
+
+    OnActivityEntersForeground { foreground = true }
+    OnActivityEntersBackground { foreground = false }
 
     Function("status") {
       mapOf(
@@ -167,6 +172,27 @@ class TvPowerModule : Module() {
       mapOf("free" to dir.usableSpace.toDouble(), "items" to list)
     }
 
+    // Pogled zna ostati označen kao odabran i kad je stvarni fokus drugdje (sloj iznad bio je blokiran), pa Android
+    // novi zahtjev preskoči. Tada samo ponovno prijavimo fokus roditeljima, što ga skine s pogrešnog mjesta.
+    AsyncFunction("focusTag") { tag: Int ->
+      val activity = appContext.currentActivity
+      val v = activity?.findViewById<android.view.View>(tag)
+      if (activity == null || v == null) "nema"
+      else if (activity.currentFocus === v) "tu"
+      else if (v.isFocused) { v.parent?.requestChildFocus(v, v); if (activity.currentFocus === v) "popravljen" else "blokiran" }
+      else if (v.requestFocus() && activity.currentFocus === v) "da" else "ne"
+    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+
+    Function("players") { Players.list(context) }
+
+    Function("openPlayer") { id: String, url: String, title: String, headers: Map<String, String>, position: Double ->
+      Players.open(appContext.currentActivity, id, url, title, headers, position.toLong())
+    }
+
+    Function("setAlarm") { at: Double, open: Boolean, text: String ->
+      Alarm.set(context, at.toLong(), open, text)
+    }
+
     /** ms; pozitivno znači kasniji zvuk. Čitaju je oba playera. */
     Function("setAudioDelay") { ms: Int ->
       System.setProperty("dannytv.audioDelay", ms.toString())
@@ -243,6 +269,7 @@ class TvPowerModule : Module() {
     }
 
     OnDestroy {
+      foreground = false
       remote?.stop()
       shift?.stop()
     }

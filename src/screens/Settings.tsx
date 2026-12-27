@@ -18,10 +18,11 @@ import { setSetting } from '../ui/playback';
 import { Text } from '../ui/Text';
 import { connectList, installAddons } from './actions';
 import { FULL } from '../lib/legal';
+import { dropReminder } from '../lib/reminders';
 import { RemotePanel } from './Remote';
 import { UpdatePage } from './Update';
 import { RecordingList } from './Recordings';
-import { ACCENTS, C, THEMES, useLayout } from '../ui/theme';
+import { ACCENTS, C, THEMES, useLayout, time } from '../ui/theme';
 
 const KIND = { xtream: 'Xtream', stalker: 'MAG portal', m3u: 'M3U' };
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -53,6 +54,18 @@ function Confirm({ title, icon, act }: { title: string; icon?: IconName; act: ()
   return <Button small icon={icon ?? 'delete-outline'} title={ask ? 'Sigurno?' : title} onPress={() => { if (ask) { setAsk(false); act(); } else setAsk(true); }} />;
 }
 
+function Reminders() {
+  const list = useStore((s) => s.reminders);
+  const p = Power?.status();
+  return (
+    <Section title="Podsjetnici">
+      {list.map((r) => <Item key={r.id} title={r.title} pic={r.logo ?? ''} note={`${r.chName}, ${new Date(r.start).getDate()}. ${new Date(r.start).getMonth() + 1}. u ${time(r.start)}. ${r.mode === 'switch' ? 'Sam se prebacuje na kanal' : 'Samo podsjetnik'}`}><Button small icon="close" title="Makni" onPress={() => dropReminder(r.id)} /></Item>)}
+      {!list.length ? <Text style={{ color: C.dim, fontSize: 14, lineHeight: 20, marginBottom: 10 }}>Još nemaš podsjetnika. U popisu kanala pritisni desno na kanalu, otvori njegov raspored i odaberi emisiju.</Text> : null}
+      {Power ? <Item title="Prebacivanje iz drugih aplikacija" note={p?.overlay ? 'Dopušteno. TV mora biti upaljen.' : 'Bez dozvole radi samo dok je otvoren Danny TV. TV mora biti upaljen.'}><Button small icon={p?.overlay ? 'check' : 'open-in-new'} title={p?.overlay ? 'U redu' : 'Dopusti'} active={p?.overlay} onPress={() => { Power?.openOverlaySettings(); }} /></Item> : null}
+    </Section>
+  );
+}
+
 function About() {
   return (
     <>
@@ -78,6 +91,7 @@ const PAGES: { id: string; title: string; icon: IconName; el: () => React.ReactE
   { id: 'play', title: 'Reprodukcija', icon: 'play-circle-outline', el: () => <Playing /> },
   { id: 'power', title: 'Paljenje i gašenje', icon: 'power-settings-new', el: () => <PowerPage /> },
   { id: 'lock', title: 'Roditeljska zaštita', icon: 'lock-outline', el: () => <PinGate on title="Roditeljska zaštita"><Parental /></PinGate> },
+  { id: 'remind', title: 'Podsjetnici', icon: 'notifications-none', el: () => <Reminders /> },
   { id: 'history', title: 'Povijest gledanja', icon: 'history', el: () => <History /> },
   ...(Power ? [{ id: 'rec', title: 'Snimke', icon: 'fiber-manual-record' as IconName, el: () => <RecordingList /> }] : []),
   { id: 'addons', title: 'Dodaci', icon: 'extension', el: () => <Addons /> },

@@ -10,6 +10,10 @@ type Native = {
   removeAdmin(): void;
   addListener(event: 'longBack', cb: () => void): { remove(): void };
   sleepNow(): boolean;
+  focusTag(tag: number): Promise<string>;
+  players(): { id: string; label: string; icon: string }[];
+  openPlayer(id: string, url: string, title: string, headers: Record<string, string>, positionMs: number): boolean;
+  setAlarm(at: number, open: boolean, text: string): void;
   setAudioDelay(ms: number): void;
   matchRate(fps: number): number;
   resetRate(): void;
