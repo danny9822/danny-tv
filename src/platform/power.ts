@@ -8,6 +8,7 @@ type Native = {
   openOverlaySettings(): boolean;
   requestAdmin(): boolean;
   removeAdmin(): void;
+  addListener(event: 'longBack', cb: () => void): { remove(): void };
   sleepNow(): boolean;
   version(): string;
   canInstall(): boolean;

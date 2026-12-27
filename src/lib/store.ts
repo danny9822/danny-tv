@@ -53,7 +53,7 @@ export type State = {
 
 const DEFAULT: State = {
   ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, recent: {}, listPrefs: {}, multi: {},
-  settings: { engine: 'auto', trailers: true, trailerSound: false, trailerDelay: 1.5, subSize: 1, autoSubs: true,
+  settings: { engine: 'auto', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
     showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: 1,
     startTab: 'tv', hiddenTabs: [], epgOffset: 0, guideHours: 2,
@@ -85,7 +85,7 @@ export function setState(patch: Partial<State> | ((s: State) => Partial<State>))
 export function save() {
   clearTimeout(timer);
   const { ready, lists, debridKey, pin, ...rest } = state;
-  return AsyncStorage.setItem('state', JSON.stringify(rest)).catch(() => undefined);
+  return AsyncStorage.setItem('state', JSON.stringify({ ...rest, v: 2 })).catch(() => undefined);
 }
 
 export async function hydrate() {
@@ -100,7 +100,11 @@ export async function hydrate() {
       if (l) lists.push(JSON.parse(l));
     }
   } catch { /* isto */ }
-  state = { ...DEFAULT, ...saved, settings: { ...DEFAULT.settings, ...saved.settings }, lists, debridKey: (await getSecure('debrid')) || undefined, pin: (await getSecure('pin')) || undefined, ready: true };
+  const old = (saved as any).v;
+  const settings = { ...DEFAULT.settings, ...saved.settings };
+  if (!old) settings.trailerSound = true; // do 1.0.4 zvuk trailera je bio isključen
+  if ((settings.startTab as string) === 'debrid') settings.startTab = 'tv';
+  state = { ...DEFAULT, ...saved, settings, lists, debridKey: (await getSecure('debrid')) || undefined, pin: (await getSecure('pin')) || undefined, ready: true };
   subs.forEach((f) => f());
 }
 

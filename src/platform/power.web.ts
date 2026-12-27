@@ -24,5 +24,6 @@ export const Power = {
   takeRemote: (): string[] => ((window as any).__inbox ?? []).splice(0),
   replyRemote: (id: string, json: string) => { ((window as any).__replies ??= {})[id] = json; },
   stopRemote: () => undefined,
+  addListener: (_e: string, cb: () => void) => { const f = (e: KeyboardEvent) => { if (e.key === 'F9') cb(); }; window.addEventListener('keydown', f); return { remove: () => window.removeEventListener('keydown', f) }; },
   sleepNow: () => { (window as any).__slept = true; return admin; },
 };

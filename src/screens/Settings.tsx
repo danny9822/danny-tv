@@ -243,7 +243,7 @@ function Parental() {
       </Section>
     );
   }
-  const tabs = (['tv', 'vod', 'discover', 'debrid', 'search'] as Tab[]);
+  const tabs = (['tv', 'vod', 'discover', 'search'] as Tab[]);
   return (
     <>
       <Section title="Roditeljska zaštita">
@@ -295,7 +295,13 @@ function Addons() {
 function DebridPage() {
   const nav = useNav();
   const key = useStore((s) => s.debridKey);
-  return <Section title="AllDebrid">{key ? <DebridInfo k={key} /> : <Left><Button icon="link" title="Poveži račun" onPress={() => nav.goTab('debrid')} /></Left>}</Section>;
+  return (
+    <Section title="AllDebrid">
+      <Text style={{ color: C.dim, fontSize: 13, lineHeight: 19, marginBottom: 10 }}>Za filmove iz dodataka ovo ne trebaš, njihov link već sadrži tvoj AllDebrid. Povezivanje služi samo za ručno puštanje linkova i pregled spremljenih.</Text>
+      {key ? <DebridInfo k={key} /> : null}
+      <Left><Button icon={key ? 'cloud-queue' : 'link'} title={key ? 'Moji linkovi' : 'Poveži račun'} onPress={() => nav.push({ name: 'debrid' })} /></Left>
+    </Section>
+  );
 }
 function DebridInfo({ k }: { k: string }) {
   const q = useAsync(() => new AllDebrid(k).user(), [k]);

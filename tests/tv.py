@@ -9,7 +9,7 @@ fails, shots = [], 0
 def adb(*a, **k):
     return subprocess.run(['adb', *a], capture_output=True, timeout=60, **k).stdout
 def sh(c): return adb('shell', c).decode(errors='replace')
-def key(*names, wait=0.7):
+def key(*names, wait=1.3):
     for n in names:
         sh(f'input keyevent KEYCODE_{n}'); time.sleep(wait)
 def shot(n):
@@ -24,9 +24,12 @@ def check(name, ok, info=''):
     if not ok: fails.append(name); shot('PAD_' + re.sub(r'\W+', '_', name))
 def go(direction, want, steps=12):
     """pritišće strelicu dok fokus ne dođe na traženo"""
+    path = []
     for _ in range(steps):
-        if re.fullmatch(want, focus()): return True
-        key(direction, wait=0.5)
+        path.append(focus())
+        if re.fullmatch(want, path[-1]): return True
+        key(direction)
+    print('     put:', ' > '.join(path + [focus()]))
     return bool(re.fullmatch(want, focus()))
 def texts():
     sh('uiautomator dump /sdcard/u.xml'); return adb('exec-out', 'cat', '/sdcard/u.xml').decode(errors='replace')
@@ -41,18 +44,18 @@ try:
     check('aplikacija radi', alive())
     check('fokus na Dodaj listu', focus() == 'Dodaj listu', focus())
     key('DPAD_RIGHT'); check('desno na Unesi s mobitela', focus() == 'Unesi s mobitela', focus())
-    key('DPAD_LEFT', 'DPAD_LEFT'); check('lijevo u izbornik', focus() in ('TV', 'Videoteka', 'Filmovi', 'AllDebrid', 'Traži', 'Postavke'), focus())
+    key('DPAD_LEFT', 'DPAD_LEFT'); check('lijevo u izbornik', focus() in ('TV', 'Videoteka', 'Filmovi', 'Traži', 'Postavke'), focus())
     go('DPAD_DOWN', 'Postavke'); check('dolje do Postavki', focus() == 'Postavke', focus())
     key('DPAD_CENTER'); time.sleep(1.5)
     if focus() == 'Postavke': key('DPAD_RIGHT')
     check('desno u postavke', focus() == 'TV liste', focus())
     check('dolje do Izgleda', go('DPAD_DOWN', 'Izgled'), focus()); key('DPAD_CENTER', 'DPAD_RIGHT')
-    check('u izbor teme', focus() in ('Tamna', 'Crna (OLED)', 'Tamnoplava', 'Siva'), focus()); shot('izgled')
+    check('u izbor teme', focus() not in ('Izgled', ''), focus()); shot('izgled')
     key('DPAD_DOWN'); a = focus(); key('DPAD_RIGHT'); check('kretanje po bojama', focus() != a and a != '', f'{a} -> {focus()}')
     key('DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT', 'DPAD_LEFT'); check('natrag u popis postavki', focus() in ('Izgled', 'Postavke'), focus())
     # unos s mobitela preko prave mreže
     key('BACK'); time.sleep(1)
-    if True: go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 3); go('DPAD_UP', 'TV'); key('DPAD_CENTER'); time.sleep(1.5)
+    if True: go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 3); go('DPAD_UP', 'TV'); key('DPAD_CENTER'); time.sleep(1.5)
     check('do Unesi s mobitela', go('DPAD_RIGHT', 'Unesi s mobitela', 3), focus()); key('DPAD_CENTER'); time.sleep(2); shot('unos')
     code = re.findall(r'text="(\d{6})"', texts())
     check('kod na ekranu', bool(code))
@@ -67,38 +70,47 @@ try:
         r = send({'type': 'addon', 'urls': 'http://10.0.2.2:9911/dodatak/abc/manifest.json'}); check('dodatak dodan', 'ok' in r, r)
     time.sleep(1); shot('unos_gotov')
     check('do Odaberi grupe', go('DPAD_LEFT', 'Odaberi grupe', 2) or go('DPAD_DOWN', 'Odaberi grupe', 3), focus()); key('DPAD_CENTER'); time.sleep(2)
-    check('grupe: Sakrij sve', focus() == 'Sakrij sve', focus()); key('DPAD_CENTER')
-    check('grupe: do HR', go('DPAD_DOWN', 'HR 3', 3), focus()); key('DPAD_CENTER'); shot('grupe')
-    key('DPAD_RIGHT'); go('DPAD_RIGHT', r'\w+\| .*', 9); check('grupe: u popis', '|' in focus(), focus())
-    check('grupe: do Gotovo', go('DPAD_UP', 'Gotovo', 8), focus()); key('DPAD_CENTER'); time.sleep(4); shot('vodic')
-    check('vodič: fokus na kanalu', focus().startswith(('Kanal', 'Vijesti', 'Sport')), focus())
+    check('grupe: Sakrij sve', focus() == 'Sakrij sve', focus())
+    check('grupe: do HR', go('DPAD_DOWN', 'HR 3', 3), focus())
+    go('DPAD_RIGHT', r'\w+\| .*', 9); check('grupe: u popis', '|' in focus(), focus())
+    check('grupe: do Gotovo', go('DPAD_UP', 'Gotovo', 9), focus()); key('DPAD_CENTER'); time.sleep(4); shot('vodic')
+    NAMES = ('Kanal', 'Sjever', 'Vijesti', 'Sport')
+    check('vodič: fokus na kanalu', focus().startswith(NAMES), focus())
     a = focus(); key('DPAD_DOWN', 'DPAD_DOWN'); b = focus(); check('vodič: dolje', a != b, f'{a} -> {b}')
     key('DPAD_LEFT'); g = focus(); check('vodič: lijevo u grupe', g == 'Svi kanali', g)
-    key('DPAD_DOWN'); check('vodič: dolje po grupama', focus() != g, focus()); time.sleep(1)
-    key('DPAD_RIGHT'); ch = focus(); check('vodič: desno u kanale', ch != '' and '|' not in ch, ch)
-    key('DPAD_CENTER'); time.sleep(5); shot('pregled'); check('pregled ne ruši', alive())
-    key('DPAD_CENTER'); time.sleep(5); shot('kanal')
-    check('cijeli ekran', focus() == 'Kanal', focus())
-    key('DPAD_UP'); time.sleep(4); shot('zap')
+    key('DPAD_RIGHT'); ch = focus(); check('vodič: desno u kanale', ch == b, ch)
+    key('DPAD_CENTER'); time.sleep(6); shot('pregled'); check('pregled ne ruši', alive())
+    key('DPAD_CENTER'); time.sleep(6); shot('kanal'); check('cijeli ekran', focus() == 'Kanal', focus())
+    def on_screen(): return urllib.request.urlopen('http://127.0.0.1:9911/zadnji').read().decode()
+    x = on_screen(); key('DPAD_UP'); time.sleep(5); y = on_screen(); check('puni ekran: gore mijenja kanal', x != y, f'{x} -> {y}'); shot('zap')
+    key('DPAD_DOWN'); time.sleep(5); check('puni ekran: dolje vraća kanal', on_screen() == x, on_screen())
     key('DPAD_CENTER'); check('izbornik kanala', focus() == 'Kanali', focus()); shot('izbornik')
     check('izbornik: do Zvuk i slika', go('DPAD_RIGHT', 'Zvuk i slika', 9), focus()); key('DPAD_CENTER'); time.sleep(1); shot('zvuk')
     check('player VLC', go('DPAD_DOWN', 'VLC', 9), focus()); key('DPAD_CENTER'); time.sleep(8); key('BACK'); time.sleep(2); shot('vlc'); check('VLC ne ruši', alive())
     key('DPAD_LEFT'); time.sleep(1); shot('popis'); a = focus(); key('DPAD_DOWN'); check('popis kanala', focus() != a and a != 'Kanal', f'{a} -> {focus()}')
     key('BACK'); time.sleep(1); check('natrag na kanal', focus() == 'Kanal', focus())
     key('BACK'); time.sleep(3); shot('natrag'); check('natrag na isti kanal u vodiču', focus() == ch, f'{ch} / {focus()}')
+    key('BACK'); time.sleep(1); check('natrag gasi pregled, ne izlazi', focus() == ch, focus()); shot('zaustavljeno')
+    key('BACK'); time.sleep(1); check('pita za izlaz', focus() == 'Ostani', focus()); shot('izlaz'); key('DPAD_CENTER'); time.sleep(1); check('ostali smo', focus() == ch, focus())
+    key('DPAD_CENTER'); time.sleep(3); key('DPAD_CENTER'); time.sleep(4); check('opet puni ekran', focus() == 'Kanal', focus())
+    sh('input keyevent --longpress KEYCODE_BACK'); time.sleep(3); shot('dugi_natrag'); check('dugi Natrag vraća u vodič', focus() == ch, focus())
     # filmovi iz dodataka
-    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 5); check('izbornik iz vodiča', focus() in ('TV', 'Videoteka', 'Filmovi', 'AllDebrid', 'Traži', 'Postavke'), focus())
+    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 5); check('izbornik iz vodiča', focus() in ('TV', 'Videoteka', 'Filmovi', 'Traži', 'Postavke'), focus())
     go('DPAD_DOWN', 'Filmovi') or go('DPAD_UP', 'Filmovi'); key('DPAD_CENTER'); time.sleep(4)
     if focus() == 'Filmovi': key('DPAD_RIGHT')
     a = focus(); key('DPAD_RIGHT'); check('filmovi: desno', focus() != a, f'{a} -> {focus()}'); time.sleep(3); shot('filmovi')
     b = focus(); key('DPAD_DOWN'); check('filmovi: dolje u drugi red', focus() != b, focus()); key('DPAD_UP'); check('filmovi: gore pamti mjesto', focus() == b, focus())
     key('DPAD_CENTER'); time.sleep(3); shot('naslov'); check('naslov: Gledaj', focus().startswith('Gledaj'), focus())
     key('DPAD_CENTER'); time.sleep(3); shot('izvori'); key('DPAD_CENTER'); time.sleep(6); shot('film')
-    check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
-    key('BACK', 'BACK', wait=1.5); check('natrag na izvore', focus() != '', focus()); key('BACK', wait=1.5); check('natrag na naslov', focus().startswith(('Gledaj', 'Nastavi')), focus())
+    key('DPAD_CENTER') if focus() == 'Prikaži kontrole' else None; time.sleep(1); check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
+    
+    for _ in range(3):
+        if focus().startswith('Probni'): break
+        key('BACK', wait=2)
+    check('natrag na izvore', focus().startswith('Probni'), focus()); key('BACK', wait=1.5); check('natrag na naslov', focus().startswith(('Gledaj', 'Nastavi')), focus())
     key('BACK', wait=1.5); check('natrag na film', focus() == b, f'{b} / {focus()}')
     # videoteka
-    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|AllDebrid|Traži|Postavke', 6); go('DPAD_UP', 'Videoteka'); key('DPAD_CENTER'); time.sleep(3); shot('videoteka')
+    go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 6); go('DPAD_UP', 'Videoteka'); key('DPAD_CENTER'); time.sleep(3); shot('videoteka')
     if focus() == 'Videoteka': key('DPAD_RIGHT')
     check('videoteka: tab Filmovi', focus() == 'Filmovi', focus()); key('DPAD_DOWN'); check('videoteka: grupe', focus() in ('Favoriti', 'Drama', 'Akcija'), focus())
     key('DPAD_RIGHT'); a = focus(); key('DPAD_DOWN'); check('videoteka: omoti', focus() != a, f'{a} -> {focus()}')

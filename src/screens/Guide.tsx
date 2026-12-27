@@ -5,6 +5,8 @@ import { getState, setListPrefs, setState, toggle, useStore } from '../lib/store
 import type { Channel, ListConfig, Programme, TvProvider } from '../lib/types';
 import { Power } from '../platform/power';
 import { FocusGroup } from '../platform/tv';
+import { useSession } from '../lib/session';
+import { useBack } from '../ui/back';
 import { allowedChannels, arrange, groupLocked } from '../lib/visibility';
 import { LockedGroup, PinGate } from '../ui/lock';
 import { nowPlaying, useAccess, useActiveList, useAsync, useEpg, useNow } from '../ui/hooks';
@@ -82,6 +84,10 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
     if (last && !opened && active && getState().settings.startLast) nav.push({ name: 'live', channels: allowed, index: allowed.indexOf(last), provider, listId: cfg.id });
     opened = true;
   }, [q.data]);
+  const stop = useSession((s) => s.stop);
+  useEffect(() => { if (stop) setPlaying(undefined); }, [stop]);
+  // Natrag u vodiču prvo zaustavi kanal koji svira u kutu
+  useBack(() => { if (!playing) return false; setPlaying(undefined); return true; }, active && !menu);
   useEffect(() => { if (begin && begin.cat !== cat) setBegin(undefined); }, [cat]); // početni fokus vrijedi samo jednom
   // ponovno zaključavanje mora ugasiti i pregled zaključanog kanala
   useEffect(() => { if (playing && !allowed.includes(playing)) setPlaying(undefined); if (allowed.length && (!focus || !allowed.includes(focus))) setFocus(allowed[0]); }, [allowed]);
@@ -100,13 +106,15 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
   if (q.error) return <Empty icon="cloud-off" title={`${cfg.name} nije dostupna`} text={q.error}><Button primary autoFocus title="Pokušaj ponovno" icon="refresh" onPress={q.retry} /><Button title="Postavke" onPress={() => nav.goTab('settings')} /></Empty>;
 
   const numW = st.showNumbers ? 0 : -30;
+  // ako je početni kanal u međuvremenu skriven, fokus ide na prvi koji je ostao
+  const firstId = begin?.cat === cat ? (list.some((c) => c.id === begin.id) ? begin.id : list[0]?.id) : undefined;
   const gridW = width - 60 - 168 - 196 - 24 - numW;
   const rows = (
     <FocusGroup style={{ flex: 1 }}>
       {catLocked ? <LockedGroup key={cat} /> : list.length ? (
         <FlatList key={cat + (begin?.cat === cat ? '!' : '')} data={list} initialScrollIndex={begin?.cat === cat ? Math.max(0, Math.min(list.length - 1, list.findIndex((c) => c.id === begin.id) - 3)) : 0} keyExtractor={(c, i) => c.id + i} getItemLayout={(_, i) => ({ length: ROW, offset: ROW * i, index: i })}
           initialNumToRender={10} maxToRenderPerBatch={10} windowSize={5} removeClippedSubviews={false}
-          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} first={begin?.id === item.id && begin.cat === cat} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
+          renderItem={({ item }) => <ChannelRow ch={item} t0={t0} now={now} provider={provider} listId={cfg.id} gridW={phone ? 0 : gridW} playing={playing?.id === item.id} fav={!!favs?.includes(item.id)} onPress={press} onFav={more} onFocus={setFocus} first={firstId === item.id} row={ROW} span={st.guideHours * 3600e3} numbers={st.showNumbers} logos={st.showLogos} />} />
       ) : <Empty icon="star-border" title={cat === '*fav' ? 'Još nemaš favorite' : cat === '*rec' ? 'Još nisi ništa gledao' : 'Grupa je prazna'} text={cat === '*fav' ? 'Na kanalu drži tipku OK i odaberi U favorite.' : undefined} />}
     </FocusGroup>
   );
@@ -115,6 +123,7 @@ function Guide({ cfg, provider, active }: { cfg: ListConfig; provider: TvProvide
     const done = (f: () => void) => () => { f(); setMenu(undefined); };
     const flip = (k: 'hiddenChannels' | 'lockedChannels') => done(() => setListPrefs(cfg.id, (p) => ({ [k]: toggle(p[k], c.id) })));
     return [
+      ...(playing?.id === c.id ? [{ key: 'stop', label: 'Zaustavi', icon: 'stop' as const, act: done(() => setPlaying(undefined)) }] : []),
       { key: 'f', label: favs?.includes(c.id) ? 'Makni iz favorita' : 'U favorite', icon: 'star-border', act: done(() => fav(c)) },
       ...(c.archiveDays ? [{ key: 'a', label: 'Gledaj unatrag', icon: 'history' as const, note: `${c.archiveDays} d`, act: done(() => nav.push({ name: 'catchup', ch: c, provider, listId: cfg.id })) }] : []),
       { key: 'm', label: 'Više kanala odjednom', icon: 'grid-view', act: done(() => nav.push({ name: 'multi', ids: [c.id], channels: allowed, provider, listId: cfg.id })) },

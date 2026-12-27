@@ -12,9 +12,20 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
+import java.lang.ref.WeakReference
 
 class TvPowerModule : Module() {
   private var remote: RemoteServer? = null
+
+  companion object {
+    private var instance: WeakReference<TvPowerModule>? = null
+
+    fun emitLongBack(): Boolean {
+      val module = instance?.get() ?: return false
+      module.sendEvent("longBack")
+      return true
+    }
+  }
 
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -37,6 +48,12 @@ class TvPowerModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("TvPower")
+
+    Events("longBack")
+
+    OnCreate {
+      instance = WeakReference(this@TvPowerModule)
+    }
 
     Function("status") {
       mapOf(

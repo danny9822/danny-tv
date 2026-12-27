@@ -13,6 +13,7 @@ const svg = (t: string, w: number, hh: number, i: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${h(i)},45%,42%)"/><stop offset="1" stop-color="hsl(${h(i) + 40},50%,16%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.7}" cy="${hh * 0.35}" r="${w * 0.18}" fill="hsla(${h(i) + 60},70%,70%,.35)"/><text x="50%" y="82%" fill="#fff" font-family="sans-serif" font-weight="700" font-size="${w / 9}" text-anchor="middle">${t}</text></svg>`;
 const b = (s: string) => Buffer.from(s).toString('base64');
 export const log: string[] = [];
+let lastLive = '';
 let focused = { t: 0, l: '' };
 
 export function start(port: number, video?: string) {
@@ -40,8 +41,10 @@ export function start(port: number, video?: string) {
     const json = (o: any, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json', ...cors }); res.end(JSON.stringify(o)); };
     const raw = (s: string | Buffer, type = 'text/plain') => { res.writeHead(200, { 'Content-Type': type, ...cors }); res.end(s); };
     if (req.method === 'OPTIONS') return raw('');
-    if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) focused = { t: +q.get('t')!, l: q.get('l')! }; return raw(focused.l); }
     let m;
+    if (p === '/zadnji') return raw(lastLive);
+    if ((m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) lastLive = m[1];
+    if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) focused = { t: +q.get('t')!, l: q.get('l')! }; return raw(focused.l); }
     if ((m = /^\/img\/(p|b|l)\/(\d+)\/(.*)$/.exec(p))) return raw(svg(m[3], ...({ p: [200, 300], b: [1280, 720], l: [160, 90] }[m[1]] as [number, number]), +m[2]), 'image/svg+xml');
     if (/^\/(live|movie|series|timeshift)\/ana\/tajna\//.test(p) || p === '/video.mp4') {
       if (!video) return raw('VIDEO');

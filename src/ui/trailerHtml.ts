@@ -6,5 +6,5 @@ export const trailerHtml = (id: string, muted: boolean, controls: boolean) => `<
 <script>
 function say(m){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(m)}
 function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:${JSON.stringify(id)},playerVars:{autoplay:1,mute:${muted ? 1 : 0},controls:${controls ? 1 : 0},playsinline:1,rel:0,iv_load_policy:3,origin:'${TRAILER_ORIGIN}'},
-events:{onReady:function(e){${muted ? 'e.target.mute();' : ''}e.target.playVideo()},onError:function(){say('error')},onStateChange:function(e){if(e.data===1)say('playing');if(e.data===0)say('end')}}})}
+events:{onReady:function(e){${muted ? 'e.target.mute();' : 'e.target.unMute();e.target.setVolume(100);'}e.target.playVideo()},onError:function(){say('error')},onStateChange:function(e){if(e.data===1)say('playing');if(e.data===0)say('end')}}})}
 </script><script src="https://www.youtube.com/iframe_api" onerror="say('error')"></script></body></html>`;
