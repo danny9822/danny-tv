@@ -18,6 +18,14 @@ def shot(n):
     open(f'{OUT}/{shots:02d}_{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p'))
 def focus():
     return urllib.request.urlopen('http://127.0.0.1:9911/fokus').read().decode()
+def rows(name, n, direction, screen=540):
+    """svaki red u koji dođemo mora biti cijeli na ekranu"""
+    out = []
+    for _ in range(n):
+        key(direction, wait=2.2)
+        y, h = map(int, urllib.request.urlopen('http://127.0.0.1:9911/mjesto').read().decode().split())
+        out.append((focus(), y, y + h))
+    check(name, all(a >= 0 and b <= screen for _, a, b in out), out); shot(name)
 def alive(): return bool(sh(f'pidof {PKG}').strip())
 def check(name, ok, info=''):
     print(('OK   ' if ok else 'PAD  ') + name, info, flush=True)
@@ -100,6 +108,7 @@ try:
     if focus() == 'Filmovi': key('DPAD_RIGHT')
     a = focus(); key('DPAD_RIGHT'); check('filmovi: desno', focus() != a, f'{a} -> {focus()}'); time.sleep(3); shot('filmovi')
     b = focus(); key('DPAD_DOWN'); check('filmovi: dolje u drugi red', focus() != b, focus()); key('DPAD_UP'); check('filmovi: gore pamti mjesto', focus() == b, focus())
+    rows('redovi dolje', 5, 'DPAD_DOWN'); rows('redovi gore', 5, 'DPAD_UP'); check('redovi: natrag na prvi', focus() == b, focus())
     key('DPAD_CENTER'); time.sleep(3); shot('naslov'); check('naslov: Gledaj', focus().startswith('Gledaj'), focus())
     key('DPAD_CENTER'); time.sleep(3); shot('izvori'); key('DPAD_CENTER'); time.sleep(6); shot('film')
     key('DPAD_CENTER') if focus() == 'Prikaži kontrole' else None; time.sleep(1); check('player: pauza', focus() == 'Pauza', focus()); key('DPAD_UP'); check('player: traka', focus() == 'Traka vremena', focus()); key('DPAD_RIGHT', 'DPAD_RIGHT'); time.sleep(3); shot('premotano')
@@ -114,6 +123,7 @@ try:
     if focus() == 'Videoteka': key('DPAD_RIGHT')
     check('videoteka: tab Filmovi', focus() == 'Filmovi', focus()); key('DPAD_DOWN'); check('videoteka: grupe', focus() in ('Favoriti', 'Drama', 'Akcija'), focus())
     key('DPAD_RIGHT'); a = focus(); key('DPAD_DOWN'); check('videoteka: omoti', focus() != a, f'{a} -> {focus()}')
+    rows('videoteka dolje', 4, 'DPAD_DOWN'); rows('videoteka gore', 3, 'DPAD_UP')
     check('na kraju još radi', alive())
 finally:
     import signal; os.killpg(mock.pid, signal.SIGKILL)

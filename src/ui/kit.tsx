@@ -25,7 +25,9 @@ export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabl
   const change = (on: boolean) => {
     setF(on);
     if (!on) return onBlur?.();
-    if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined); mem.last = ref; anywhere.last = ref;
+    if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined);
+    if ((build as any).debug) setTimeout(() => ref.current?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => void fetch(`${(build as any).debug}/mjesto?y=${Math.round(y)}&h=${Math.round(h)}`).catch(() => undefined)), 750);
+    mem.last = ref; anywhere.last = ref;
     onFocus?.();
   };
   useFocusEvents(ref, change);
