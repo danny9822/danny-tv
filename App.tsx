@@ -23,7 +23,7 @@ import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
 import { Button, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
 import { PinGate } from './src/ui/lock';
-import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir } from './src/ui/stage';
+import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
 import { applyTheme, C, useLayout } from './src/ui/theme';
@@ -108,7 +108,7 @@ export default function App() {
       <View key={look} style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar barStyle="light-content" hidden={isTV || stack[top]?.r.name === 'play' || stack[top]?.r.name === 'live'} />
         <StageSurface />
-        <Layer clear on={home && !asleep}>
+        <Layer clear under on={home && !asleep}>
           <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
             <Menu tab={tab} onTab={setTab} phone={phone} />
             <View key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></View>
@@ -145,11 +145,12 @@ const Splash = () => (
     <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
   </View>
 );
-function Layer({ on, clear, children }: { on: boolean; clear?: boolean; children: React.ReactNode }) {
+function Layer({ on, clear, under, children }: { on: boolean; clear?: boolean; under?: boolean; children: React.ReactNode }) {
   const mem = useLayerFocus(on);
+  const { moving } = useStage();
   return (
     <FocusMemoryCtx.Provider value={mem}>
-      <FocusLayer on={on} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusLayer>
+      <FocusLayer on={on} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && !(under && moving) && { display: 'none' }, clear && !under && moving && { zIndex: 2 }]}>{children}</FocusLayer>
     </FocusMemoryCtx.Provider>
   );
 }
@@ -188,7 +189,14 @@ function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone:
   const hidden = useStore((s) => s.settings.hiddenTabs);
   const fresh = !!useUpdate().next;
   const tabs = TABS.filter((t) => !hidden.includes(t.id));
-  const open = count > 0 && !phone;
+  const { moving } = useStage();
+  // pri povratku iz punog ekrana Android na tren označi izbornik; zato se otvara tek kad fokus stvarno ostane na njemu
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!count || phone || moving) return setOpen(false);
+    const t = setTimeout(() => setOpen(true), 140);
+    return () => clearTimeout(t);
+  }, [count > 0, phone, moving]);
   if (phone) {
     return (
       <View style={{ flexDirection: 'row', backgroundColor: C.panel, paddingBottom: Platform.OS === 'ios' ? 22 : 4, paddingTop: 6 }}>
@@ -206,8 +214,8 @@ function Menu({ tab, onTab, phone }: { tab: Tab; onTab: (t: Tab) => void; phone:
       <FocusGroup target={sel} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: open ? 168 : 60, backgroundColor: C.panel, paddingHorizontal: 8, justifyContent: 'center', gap: 6 }}>
         {tabs.map((t) => (
           <Press key={t.id} viewRef={tab === t.id ? setSel : undefined} onPress={() => onTab(t.id)} label={TAB_NAMES[t.id]} onFocus={() => setCount((c) => c + 1)} onBlur={() => setCount((c) => Math.max(0, c - 1))}
-            style={(f) => ({ height: 42, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 8, backgroundColor: f ? C.focus : 'transparent' })}>
-            {(f) => <><Icon name={t.icon} size={22} color={f ? C.onFocus : tab === t.id ? C.ember : C.dim} />{fresh && t.id === 'settings' ? <View style={{ position: 'absolute', left: 28, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.ember }} /> : null}{open ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 14, fontWeight: '600' }}>{TAB_NAMES[t.id]}</Text> : null}</>}
+            style={(f) => ({ height: 42, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 8, backgroundColor: f && !moving ? C.focus : 'transparent' })}>
+            {(f) => <><Icon name={t.icon} size={22} color={f && !moving ? C.onFocus : tab === t.id ? C.ember : C.dim} />{fresh && t.id === 'settings' ? <View style={{ position: 'absolute', left: 28, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.ember }} /> : null}{open ? <Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 14, fontWeight: '600' }}>{TAB_NAMES[t.id]}</Text> : null}</>}
           </Press>
         ))}
       </FocusGroup>

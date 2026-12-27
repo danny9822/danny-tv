@@ -22,7 +22,10 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
   const pref = chosen ?? setting;
   const first: EngineKind = !HAS_EXO || pref === 'vlc' ? 'vlc' : 'exo';
   const [src, setSrc] = useState<(Playable & { ytId?: string }) | null>(null);
-  const [kind, setKind] = useState<EngineKind>(first);
+  // privremena zamjena playera vrijedi samo za kanal na kojem se dogodila
+  const [swap, setSwap] = useState<{ on: string; kind: EngineKind }>();
+  const here = `${id}|${first}`;
+  const kind = swap?.on === here ? swap.kind : first;
   const [run, setRun] = useState(0);
   const [error, setError] = useState<string>();
   const [buffering, setBuffering] = useState(true);
@@ -34,7 +37,7 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  useEffect(() => { tries.current = 0; pos.current = 0; setKind(first); }, [id, first]);
+  useEffect(() => { tries.current = 0; pos.current = 0; }, [id, first]);
   useEffect(() => {
     let on = true;
     setSrc(null); setError(undefined); setBuffering(true); setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined);
@@ -57,7 +60,7 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
   const fail = useCallback((m: string) => {
     tries.current++;
     if (tries.current === 1 && HAS_EXO && (remember && getState().engines[id] ? false : getState().settings.engine === 'auto')) {
-      setKind((k) => (k === 'exo' ? 'vlc' : 'exo'));
+      setSwap({ on: here, kind: first === 'exo' ? 'vlc' : 'exo' });
       setBuffering(true);
     } else if (live && tries.current < 5) {
       setTimeout(() => setRun((r) => r + 1), 1500);
@@ -65,13 +68,13 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
       setError(m);
       setBuffering(false);
     }
-  }, [live, id, remember]);
+  }, [live, id, remember, here]);
 
   return {
     src, kind, error, buffering, tracks, audio, text, pos, setAudio, setText, setBuffering, setTracks, fail,
     ok: () => { tries.current = 0; },
     retry: () => { tries.current = 0; setRun((r) => r + 1); },
-    switchEngine: HAS_EXO ? () => { const k: EngineKind = kind === 'exo' ? 'vlc' : 'exo'; if (remember) setState((s) => ({ engines: { ...s.engines, [id]: k } })); tries.current = 0; setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined); setError(undefined); setBuffering(true); setKind(k); } : undefined,
+    switchEngine: HAS_EXO ? () => { const k: EngineKind = kind === 'exo' ? 'vlc' : 'exo'; if (remember) setState((s) => ({ engines: { ...s.engines, [id]: k } })); else setSwap({ on: here, kind: k }); tries.current = 0; setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined); setError(undefined); setBuffering(true); } : undefined,
     remember,
   };
 }

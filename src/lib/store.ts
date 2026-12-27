@@ -43,6 +43,8 @@ export type State = {
   library: LibraryItem[];
   progress: Progress[];
   lastChannel: Record<string, string>;
+  /** kanal gledan prije zadnjeg, za brzi povratak desnom tipkom */
+  prevChannel: Record<string, string>;
   recent: Record<string, string[]>;
   listPrefs: Record<string, ListPrefs>;
   /** zadnji raspored za više kanala odjednom */
@@ -54,10 +56,10 @@ export type State = {
 };
 
 const DEFAULT: State = {
-  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {},
+  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {},
   settings: { engine: 'auto', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
-    showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: 1,
+    showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: -1,
     startTab: 'tv', hiddenTabs: [], epgOffset: 0, guideHours: 2,
     history: true, startLast: true, autoBoot: false, autoWake: false, autoUpdate: true,
     lockSettings: true, lockAdult: true, lockedLists: [], lockedTabs: [], relock: 0,
@@ -87,7 +89,7 @@ export function setState(patch: Partial<State> | ((s: State) => Partial<State>))
 export function save() {
   clearTimeout(timer);
   const { ready, lists, debridKey, pin, ...rest } = state;
-  return AsyncStorage.setItem('state', JSON.stringify({ ...rest, v: 2 })).catch(() => undefined);
+  return AsyncStorage.setItem('state', JSON.stringify({ ...rest, v: 3 })).catch(() => undefined);
 }
 
 export async function hydrate() {
@@ -104,6 +106,7 @@ export async function hydrate() {
   } catch { /* isto */ }
   const old = (saved as any).v;
   const settings = { ...DEFAULT.settings, ...saved.settings };
+  if ((old ?? 0) < 3 && saved.settings?.zapUp) settings.zapUp = saved.settings.zapUp === 1 ? -1 : 1; // korisnik je tražio obrnut smjer
   if (!old) settings.trailerSound = true; // do 1.0.4 zvuk trailera je bio isključen
   if ((settings.startTab as string) === 'debrid') settings.startTab = 'tv';
   state = { ...DEFAULT, ...saved, settings, lists, debridKey: (await getSecure('debrid')) || undefined, pin: (await getSecure('pin')) || undefined, ready: true };
@@ -131,6 +134,7 @@ export const setListPrefs = (id: string, fn: (p: ListPrefs) => Partial<ListPrefs
 
 export function channelWatched(listId: string, id: string) {
   setState((s) => ({
+    ...(s.lastChannel[listId] && s.lastChannel[listId] !== id ? { prevChannel: { ...s.prevChannel, [listId]: s.lastChannel[listId] } } : {}),
     lastChannel: { ...s.lastChannel, [listId]: id },
     ...(s.settings.history ? { recent: { ...s.recent, [listId]: [id, ...(s.recent[listId] ?? []).filter((x) => x !== id)].slice(0, 30) } } : {}),
   }));
@@ -140,7 +144,7 @@ export function removeList(id: string) {
   void setSecure('list_' + id, '');
   setState((s) => ({
     lists: s.lists.filter((l) => l.id !== id), activeList: s.activeList === id ? undefined : s.activeList,
-    favChannels: drop(s.favChannels), favVod: drop(s.favVod), recent: drop(s.recent), lastChannel: drop(s.lastChannel), listPrefs: drop(s.listPrefs),
+    favChannels: drop(s.favChannels), favVod: drop(s.favVod), recent: drop(s.recent), lastChannel: drop(s.lastChannel), prevChannel: drop(s.prevChannel), listPrefs: drop(s.listPrefs),
     engines: Object.fromEntries(Object.entries(s.engines).filter(([k]) => !k.startsWith(id + ':'))),
     progress: s.progress.filter((p) => !p.key.startsWith(id + ':')),
     settings: { ...s.settings, lockedLists: s.settings.lockedLists.filter((x) => x !== id) },

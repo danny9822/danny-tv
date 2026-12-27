@@ -6,7 +6,8 @@ import type { Channel, TvProvider } from '../lib/types';
 import { FocusGroup, isTV, useRemote } from '../platform/tv';
 import { useBack } from '../ui/back';
 import { putOnAir, useStage } from '../ui/stage';
-import { nowPlaying, useEpg, useNow } from '../ui/hooks';
+import { allowedChannels } from '../lib/visibility';
+import { nowPlaying, useAccess, useEpg, useNow } from '../ui/hooks';
 import { Button, Icon, Pic, Press } from '../ui/kit';
 import { sleepGroups, sleepLabel } from '../ui/sleep';
 import { useSession } from '../lib/session';
@@ -17,12 +18,14 @@ import { useNav } from '../ui/nav';
 import { commonOptions, KeepAwake, PlayError, SidePanel } from '../ui/playback';
 import { C, time } from '../ui/theme';
 
-/** TV kanal preko cijelog ekrana: gore/dolje mijenja kanal, OK info, lijevo popis, brojevi skaču na kanal. */
-export function LiveScreen({ channels, index, provider, listId, active = true }: { channels: Channel[]; index: number; provider: TvProvider; listId: string; active?: boolean }) {
+/** TV kanal preko cijelog ekrana: gore/dolje mijenja kanal, OK info, lijevo popis, desno zadnje gledani kanal, brojevi skaču na kanal. */
+export function LiveScreen({ channels: from, index, provider, listId, active = true }: { channels: Channel[]; index: number; provider: TvProvider; listId: string; active?: boolean }) {
   const nav = useNav();
+  const [channels, setChannels] = useState(from);
+  const access = useAccess();
   const [i, setI] = useState(index);
   const ch = channels[i];
-  const { pb, fit, setFit } = useStage();
+  const { pb, fit, setFit, moving } = useStage();
   useLayoutEffect(() => putOnAir({ ch, provider, listId }), [ch]);
   useEffect(() => () => setFit('contain'), []);
   const [info, setInfo] = useState(true);
@@ -46,8 +49,23 @@ export function LiveScreen({ channels, index, provider, listId, active = true }:
     wake();
     const seen = setTimeout(() => channelWatched(listId, ch.id), 3000);
     return () => { clearTimeout(hide.current); clearTimeout(seen); };
-  }, [i]);
+  }, [ch.id]);
   const zap = (d: number) => setI((x) => (x + d + channels.length) % channels.length);
+  // Desno: na kanal koji se gledao prije ovoga, i kad je iz druge grupe
+  const last = async () => {
+    const s = getState();
+    const id = [s.lastChannel[listId], s.prevChannel[listId]].find((x) => x && x !== ch.id);
+    const at = channels.findIndex((c) => c.id === id);
+    if (at >= 0) return setI(at);
+    wake();
+    if (!id) return;
+    try {
+      const [cats, all] = await Promise.all([provider.liveCategories(), provider.channels()]);
+      const ok = allowedChannels(all, cats, getState().listPrefs[listId], access);
+      const n = ok.findIndex((c) => c.id === id);
+      if (n >= 0) { setChannels(ok); setI(n); }
+    } catch { /* ostajemo na ovom kanalu */ }
+  };
   const toggleFav = () => setState((s) => ({ favChannels: { ...s.favChannels, [listId]: toggle(s.favChannels[listId], ch.id) } }));
   const [menu, setMenu] = useState(false);
 
@@ -70,7 +88,7 @@ export function LiveScreen({ channels, index, provider, listId, active = true }:
     if (k === 'up') zap(getState().settings.zapUp);
     else if (k === 'down') zap(-getState().settings.zapUp);
     else if (k === 'left') setList(true);
-    else if (k === 'right') setPanel('more');
+    else if (k === 'right') void last();
   });
   useBack(() => {
     if (list) setList(false);
@@ -90,7 +108,7 @@ export function LiveScreen({ channels, index, provider, listId, active = true }:
       {pb.error ? <PlayError pb={pb} onBack={nav.back} /> : null}
       {digits ? <Text style={{ position: 'absolute', top: 28, right: 32, color: C.text, fontSize: 34, fontWeight: '700' }}>{digits}</Text> : null}
 
-      {(info || menu) && !list && !pb.error ? (
+      {(info || menu) && !moving && !list && !pb.error ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 28, paddingVertical: 18, backgroundColor: 'rgba(8,10,13,0.9)' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <Pic uri={ch.logo} name={ch.name} fit="contain" style={{ width: 76, height: 50, borderRadius: 6 }} />
