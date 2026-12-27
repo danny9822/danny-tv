@@ -1,6 +1,14 @@
 # Danny TV
 
-TV liste, videoteka i dodaci za Google TV, iPhone i iPad. Aplikacija dolazi prazna: liste, dodatke i račune dodaješ sam.
+![Danny TV](assets/banner.png)
+
+Player za TV liste, videoteku i dodatke na Google TV-u, iPhoneu i iPadu.
+
+> **Razvijeno za privatnu upotrebu. Nije za prodaju ni preprodaju.**
+>
+> Aplikacija dolazi prazna. Ne sadrži i ne nudi TV kanale, liste, filmove, serije ni račune. Sadržaj dodaje korisnik i sam odgovara za to da ga ima pravo gledati. Autor ne podržava piratstvo i ne odgovara za zlouporabu aplikacije ni za sadržaj koji korisnik doda. Cijeli tekst: [LICENSE](LICENSE).
+>
+> *For private use only, not for resale. The app ships empty and contains no channels, playlists or media. Users are responsible for the content they add.*
 
 ## Do APK-a za Google TV
 
@@ -44,10 +52,11 @@ U **Actions** ručno pokreni **iPhone i iPad**. Dobiješ nepotpisan `DannyTV.ipa
 |---|---|---|
 | Popis kanala | OK | pregled u kutu, još jednom za cijeli ekran |
 | Popis kanala | drži OK | favorit, sakrij kanal, zaključaj, dodijeli EPG |
-| Kanal preko cijelog ekrana | gore / dolje | sljedeći / prethodni kanal |
+| Kanal preko cijelog ekrana | gore / dolje | manji / veći broj kanala (smjer se mijenja u Postavkama) |
 | | lijevo | popis kanala |
-| | desno | zvuk, slika, player |
-| | OK | info i izbornik, tu je i sleep timer |
+| | desno | zadnje gledani kanal |
+| | OK | info i izbornik: pauza, zvuk i slika, sleep timer |
+| | drži Natrag | popis kanala, prijenos se gasi |
 | | brojevi | skok na kanal |
 | Gledanje unatrag | lijevo / desno | minutu natrag / naprijed (drži za 5) |
 | Više kanala | strelice | biraš kanal koji se čuje, OK za izbornik |

@@ -50,6 +50,7 @@ try:
     sh(f'monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1')
     time.sleep(15); shot('start')
     check('aplikacija radi', alive())
+    check('uvjeti pri prvom pokretanju', focus() == 'Razumijem i prihvaćam', focus()); key('DPAD_CENTER', wait=3)
     check('fokus na Dodaj listu', focus() == 'Dodaj listu', focus())
     key('DPAD_RIGHT'); check('desno na Unesi s mobitela', focus() == 'Unesi s mobitela', focus())
     key('DPAD_LEFT', 'DPAD_LEFT'); check('lijevo u izbornik', focus() in ('TV', 'Videoteka', 'Filmovi', 'Traži', 'Postavke'), focus())

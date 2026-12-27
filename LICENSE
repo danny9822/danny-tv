@@ -1,0 +1,40 @@
+Danny TV
+
+UVJETI KORIŠTENJA
+
+1. Privatna upotreba
+Danny TV je privatni projekt za osobnu, nekomercijalnu upotrebu. Zabranjeno ga je prodavati, preprodavati, iznajmljivati, naplaćivati pristup njemu ili ga ugrađivati na uređaje koji se prodaju. Tko ga ponudi uz naplatu, radi to bez dopuštenja autora.
+
+2. Aplikacija dolazi prazna
+Danny TV je samo player. Ne sadrži, ne nudi, ne prodaje i ne poslužuje TV kanale, liste, filmove, serije, pretplate ni podatke za prijavu. Kao prijedlog ponudi samo javne popise s opisima filmova i titlovima, a i njih dodaje korisnik.
+
+3. Odgovornost korisnika
+Korisnik sam dodaje liste, dodatke, linkove i račune i sam odgovara za njih. Smije koristiti samo sadržaj za koji ima pravo, na primjer pretplatu kod ovlaštenog pružatelja, slobodno dostupne programe ili vlastite snimke. To vrijedi i za snimanje, pauzu i gledanje unatrag.
+
+4. Bez piratskog sadržaja
+Autor ne podržava i ne potiče gledanje sadržaja bez dopuštenja nositelja prava. Ne daje takve liste, dodatke ni linkove i ne pomaže u njihovom pronalaženju.
+
+5. Ograničenje odgovornosti
+Aplikacija se daje takva kakva jest, bez jamstva. U mjeri u kojoj zakon to dopušta, autor ne odgovara za zlouporabu aplikacije, za sadržaj koji korisnik doda ni za štetu nastalu njezinim korištenjem.
+
+6. Tuđe usluge i nazivi
+Aplikacija nije povezana s pružateljima TV usluga ni s uslugama AllDebrid, Stremio, YouTube i drugima koje korisnik može spojiti, niti ih one podupiru. Nazivi i znakovi pripadaju njihovim vlasnicima, a za svaku uslugu vrijede njezini uvjeti.
+
+7. Podaci
+Liste, lozinke, povijest i postavke spremaju se na ovom uređaju. Autor ih ne prikuplja i ne vidi.
+
+8. Autorska prava
+Sva prava na kod i izgled aplikacije pridržana su. Objava koda ne daje pravo na prodaju, preprodaju ni objavu pod drugim imenom. Paketi otvorenog koda koje aplikacija koristi (React Native, Expo, ExoPlayer/Media3, VLC i drugi) ostaju pod svojim licencama.
+
+9. Prijave
+Nositelji prava mogu se javiti preko kartice Issues u ovom repozitoriju.
+
+
+TERMS OF USE (summary)
+
+Danny TV is a media player made for private, non-commercial use. Selling, reselling, renting or preinstalling it on devices for sale is not permitted.
+The app ships empty. It does not contain, offer or host any channels, playlists, films, series, subscriptions or credentials.
+Users add their own content and are solely responsible for having the right to use it. The author does not support piracy and does not provide such content or links.
+The app is provided "as is", without warranty. To the extent permitted by law, the author is not liable for misuse, for content added by users, or for any damage arising from use.
+Danny TV is not affiliated with any TV provider or third-party service. All trademarks belong to their owners.
+The Croatian text prevails.

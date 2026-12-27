@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, FlatList, ScrollView, View } from 'react-native';
+import { Image, AppState, FlatList, ScrollView, View } from 'react-native';
 import { CINEMETA, OPENSUBTITLES } from '../lib/addons';
 import { AllDebrid } from '../lib/alldebrid';
 import type { GuideChannel } from '../lib/guide';
@@ -17,6 +17,7 @@ import { TAB_NAMES, useNav, type Tab } from '../ui/nav';
 import { setSetting } from '../ui/playback';
 import { Text } from '../ui/Text';
 import { connectList, installAddons } from './actions';
+import { FULL } from '../lib/legal';
 import { RemotePanel } from './Remote';
 import { UpdatePage } from './Update';
 import { RecordingList } from './Recordings';
@@ -52,6 +53,24 @@ function Confirm({ title, icon, act }: { title: string; icon?: IconName; act: ()
   return <Button small icon={icon ?? 'delete-outline'} title={ask ? 'Sigurno?' : title} onPress={() => { if (ask) { setAsk(false); act(); } else setAsk(true); }} />;
 }
 
+function About() {
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -14, marginTop: -14, marginBottom: 4 }}>
+        <Image source={require('../../assets/logo.png')} style={{ width: 96, height: 96 }} />
+        <View><Text style={{ color: C.text, fontSize: 22, fontWeight: '800' }}>Danny TV</Text><Text style={{ color: C.dim, fontSize: 13 }}>{Power ? `Verzija ${Power.version()}, za` : 'Za'} privatnu upotrebu. Nije za prodaju ni preprodaju.</Text></View>
+      </View>
+      {/* odlomci primaju fokus da se tekst na TV-u može listati strelicama */}
+      {FULL.map((x) => (
+        <Press key={x.title} label={x.title} style={(f) => ({ padding: 12, borderRadius: 8, marginBottom: 6, backgroundColor: f ? C.raised : C.panel })}>
+          <Text style={{ color: C.text, fontSize: 14, fontWeight: '700' }}>{x.title}</Text>
+          <Text style={{ color: C.dim, fontSize: 13, lineHeight: 19, marginTop: 3 }}>{x.text}</Text>
+        </Press>
+      ))}
+    </>
+  );
+}
+
 const PAGES: { id: string; title: string; icon: IconName; el: () => React.ReactElement }[] = [
   { id: 'lists', title: 'TV liste', icon: 'playlist-play', el: () => <Lists /> },
   { id: 'epg', title: 'EPG', icon: 'event-note', el: () => <Epg /> },
@@ -67,6 +86,7 @@ const PAGES: { id: string; title: string; icon: IconName; el: () => React.ReactE
     { id: 'remote', title: 'Unos s mobitela', icon: 'phonelink' as IconName, el: () => <RemotePanel /> },
     { id: 'update', title: 'Ažuriranje', icon: 'system-update' as IconName, el: () => <UpdatePage /> },
   ] : []),
+  { id: 'about', title: 'O aplikaciji', icon: 'info-outline', el: () => <About /> },
 ];
 /** otvori Postavke na određenoj stranici */
 export const openPage = (id: string) => { page = id; last = ''; };

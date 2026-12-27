@@ -57,6 +57,8 @@ export type State = {
   engines: Record<string, 'exo' | 'vlc'>;
   chan: Record<string, ChannelPrefs>;
   pin?: string;
+  /** broj prihvaćene verzije uvjeta */
+  terms?: number;
   settings: Settings;
 };
 

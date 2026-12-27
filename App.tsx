@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
 import { lock, setAsleep, session, useSession } from './src/lib/session';
@@ -23,6 +23,8 @@ import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
 import { Button, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
 import { PinGate } from './src/ui/lock';
+import { TERMS } from './src/lib/legal';
+import { TermsScreen } from './src/screens/Terms';
 import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
@@ -40,6 +42,7 @@ const onAir = (r: Route) => { if (r.name === 'live') putOnAir({ ch: r.channels[r
 
 export default function App() {
   const ready = useStore((s) => s.ready);
+  const terms = useStore((s) => s.terms);
   const [shown, setShown] = useState(false);
   const st = useStore((s) => s.settings);
   const asleep = useSession((s) => s.asleep);
@@ -75,6 +78,7 @@ export default function App() {
   const [exit, setExit] = useState(false);
   const onBack = useRef(() => undefined as void);
   onBack.current = () => {
+    if (getState().terms !== TERMS) return void BackHandler.exitApp();
     if (exit) setExit(false);
     else if (handleBack()) return;
     else if (stack.length) back();
@@ -100,6 +104,7 @@ export default function App() {
   }, []);
 
   if (!ready || !shown) return <Splash />;
+  if (terms !== TERMS) return <TermsScreen />;
   const top = stack.length - 1;
   const home = top < 0;
   return (
@@ -138,13 +143,28 @@ function ExitAsk({ onStay }: { onStay: () => void }) {
   );
 }
 /** Učitavanje */
-const Splash = () => (
-  <View style={{ flex: 1, backgroundColor: '#0C0E12', alignItems: 'center', justifyContent: 'center' }}>
-    <Image source={require('./assets/splash.png')} style={{ width: 150, height: 150 }} />
-    <Text style={{ color: '#F4F1EA', fontSize: 40, fontWeight: '800' }}>Danny TV</Text>
-    <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
-  </View>
-);
+/** Neon se upali kao prava cijev: dvaput zatreperi pa ostane svijetliti */
+function Splash() {
+  const [glow] = useState(() => new Animated.Value(0.25));
+  const [name] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const native = Platform.OS !== 'web';
+    const to = (toValue: number, duration: number) => Animated.timing(glow, { toValue, duration, useNativeDriver: native });
+    Animated.parallel([
+      Animated.sequence([to(1, 70), to(0.35, 90), to(0.9, 60), to(0.5, 80), to(1, 260)]),
+      Animated.timing(name, { toValue: 1, delay: 380, duration: 420, useNativeDriver: native }),
+    ]).start();
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0C0E12', alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.Image source={require('./assets/logo.png')} style={{ width: 230, height: 230, opacity: glow }} />
+      <Animated.View style={{ marginTop: -26, alignItems: 'center', opacity: name }}>
+        <Text style={{ color: '#FFFFFF', fontSize: 38, fontWeight: '800' }}>Danny TV</Text>
+        <ActivityIndicator color="#48C6FF" style={{ marginTop: 14 }} />
+      </Animated.View>
+    </View>
+  );
+}
 function Layer({ on, clear, under, children }: { on: boolean; clear?: boolean; under?: boolean; children: React.ReactNode }) {
   const mem = useLayerFocus(on);
   const { moving } = useStage();

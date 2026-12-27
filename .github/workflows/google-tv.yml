@@ -26,5 +26,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: DannyTV-APK, path: DannyTV.apk }
       - name: Objavi kao izdanje
-        run: gh release create "v1.0.${{ github.run_number }}" DannyTV.apk --title "Danny TV 1.0.${{ github.run_number }}" --notes "$(git log -1 --pretty=%B)"
+        run: |
+          printf '%s\n\n%s\n' "$(git log -1 --pretty=%B)" "Za privatnu upotrebu, nije za prodaju ni preprodaju. Aplikacija dolazi prazna, bez kanala, lista i filmova. Uvjeti su u datoteci LICENSE." > opis.txt
+          gh release create "v1.0.${{ github.run_number }}" DannyTV.apk --title "Danny TV 1.0.${{ github.run_number }}" --notes-file opis.txt
         env: { GH_TOKEN: "${{ github.token }}" }
