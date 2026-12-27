@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
 import { Text } from './Text';
 import build from '../build.json';
 import { getState } from '../lib/store';
@@ -12,6 +12,21 @@ import { C } from './theme';
 export type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 export const Icon = ({ name, size = 18, color = C.text }: { name: IconName; size?: number; color?: string }) => <MaterialIcons name={name} size={size} color={color} />;
 
+/** Redovi u ScrollViewu: na TV-u aplikacija sama dovede odabrani red na vidljivo mjesto */
+const ScrollCtx = createContext<React.RefObject<any> | null>(null);
+const RowCtx = createContext<(() => void) | null>(null);
+export function RowScroll({ children, ...p }: ScrollViewProps) {
+  const ref = useRef<any>(null);
+  return <ScrollCtx.Provider value={ref}><ScrollView {...p} ref={ref} scrollEnabled={!isTV}>{children}</ScrollView></ScrollCtx.Provider>;
+}
+/** top: red pripada vrhu stranice */
+export function RowBox({ top, children, style }: { top?: boolean; children: React.ReactNode; style?: ViewStyle }) {
+  const sc = useContext(ScrollCtx);
+  const y = useRef(0);
+  const show = useCallback(() => { if (isTV) sc?.current?.scrollTo({ y: top ? 0 : Math.max(0, y.current - 16), animated: true }); }, [top]);
+  return <View style={style} onLayout={(e) => { y.current = e.nativeEvent.layout.y; }}><RowCtx.Provider value={show}>{children}</RowCtx.Provider></View>;
+}
+
 type PressProps = {
   onPress?: () => void; onLongPress?: () => void; onFocus?: () => void; onBlur?: () => void; autoFocus?: boolean; disabled?: boolean; label?: string; viewRef?: (el: any) => void;
   style?: ViewStyle | ((focused: boolean) => any); children?: React.ReactNode | ((focused: boolean) => React.ReactNode);
@@ -19,13 +34,17 @@ type PressProps = {
 export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabled, label, viewRef, style, children }: PressProps) {
   const [f, setF] = useState(false);
   const mem = useFocusMemory();
+  const showRow = useContext(RowCtx);
   const ref = useRef<any>(null);
   useEffect(() => { if (autoFocus) mem.preferred = ref; }, [autoFocus]);
   const attach = useCallback((el: any) => { ref.current = el; viewRef?.(el); if (el && autoFocus && !isNative) focusOnMount(el); }, [autoFocus, viewRef]);
   const change = (on: boolean) => {
     setF(on);
     if (!on) return onBlur?.();
-    if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined); mem.last = ref; anywhere.last = ref;
+    if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined);
+    if ((build as any).debug) setTimeout(() => ref.current?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => void fetch(`${(build as any).debug}/mjesto?y=${Math.round(y)}&h=${Math.round(h)}`).catch(() => undefined)), 750);
+    mem.last = ref; anywhere.last = ref;
+    showRow?.();
     onFocus?.();
   };
   useFocusEvents(ref, change);
@@ -74,6 +93,7 @@ export function Button({ title, icon, onPress, onLongPress, onFocus, autoFocus, 
 
 export function Field({ label, hint, ...p }: TextInputProps & { label: string; hint?: string }) {
   const [f, setF] = useState(false);
+  const showRow = useContext(RowCtx);
   return (
     <View style={{ marginBottom: 12 }}>
       <Text style={{ color: C.dim, fontSize: 12, marginBottom: 4 }}>{label}</Text>
@@ -84,7 +104,7 @@ export function Field({ label, hint, ...p }: TextInputProps & { label: string; h
         autoCapitalize="none"
         autoCorrect={false}
         spellCheck={false}
-        onFocus={() => setF(true)}
+        onFocus={() => { setF(true); showRow?.(); }}
         onBlur={() => setF(false)}
         style={[s.input, f && { borderColor: C.focus, backgroundColor: C.raised }]}
       />

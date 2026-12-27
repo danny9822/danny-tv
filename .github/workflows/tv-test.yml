@@ -39,4 +39,4 @@ jobs:
         run: |
           cd tv-out && for f in *.png; do ffmpeg -loglevel error -y -i "$f" -vf scale=960:-1 -q:v 5 "${f%.png}.jpg" && rm "$f"; done
           git init -q && git checkout -qb proba-slike && git add -A && git -c user.name=proba -c user.email=proba@example.com commit -qm slike
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" proba-slike
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" proba-slike:proba-slike-novo

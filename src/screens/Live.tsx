@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
 import { channelWatched, getState, setState, toggle, useStore } from '../lib/store';
 import type { Channel, TvProvider } from '../lib/types';
 import { FocusGroup, isTV, useRemote } from '../platform/tv';
 import { useBack } from '../ui/back';
-import type { Fit } from '../ui/engine.types';
+import { putOnAir, useStage } from '../ui/stage';
 import { nowPlaying, useEpg, useNow } from '../ui/hooks';
 import { Button, Icon, Pic, Press } from '../ui/kit';
 import { sleepGroups, sleepLabel } from '../ui/sleep';
@@ -14,7 +14,7 @@ import { archiveReq } from './Catchup';
 import { RecordPanel, useRecordings } from './Recordings';
 import { Power } from '../platform/power';
 import { useNav } from '../ui/nav';
-import { commonOptions, KeepAwake, PlayError, SidePanel, Surface, usePlayback } from '../ui/playback';
+import { commonOptions, KeepAwake, PlayError, SidePanel } from '../ui/playback';
 import { C, time } from '../ui/theme';
 
 /** TV kanal preko cijelog ekrana: gore/dolje mijenja kanal, OK info, lijevo popis, brojevi skaču na kanal. */
@@ -22,13 +22,14 @@ export function LiveScreen({ channels, index, provider, listId, active = true }:
   const nav = useNav();
   const [i, setI] = useState(index);
   const ch = channels[i];
-  const pb = usePlayback(() => provider.playChannel(ch), ch.id, true);
+  const { pb, fit, setFit } = useStage();
+  useLayoutEffect(() => putOnAir({ ch, provider, listId }), [ch]);
+  useEffect(() => () => setFit('contain'), []);
   const [info, setInfo] = useState(true);
   const [list, setList] = useState(false);
   const [panel, setPanel] = useState<'more' | 'sleep' | 'rec' | false>(false);
   const sleep = useSession((x) => x.sleep);
   const asleep = useSession((x) => x.asleep);
-  const [fit, setFit] = useState<Fit>('contain');
   const [digits, setDigits] = useState('');
   const recs = useRecordings(5000);
   const recNow = recs.items.find((r) => r.active && r.channel === `${listId}:${ch.id}`);
@@ -80,9 +81,8 @@ export function LiveScreen({ channels, index, provider, listId, active = true }:
 
   const p = cur ? Math.min(1, (now - cur.start) / (cur.stop - cur.start)) : 0;
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: pb.error ? '#000' : 'transparent' }}>
       <KeepAwake />
-      {asleep || !active ? null : <Surface pb={pb} live fit={fit} onEnd={() => pb.fail('Prijenos je prekinut.')} />}
       {!list && !panel && !menu && !pb.error ? (
         <Press autoFocus label="Kanal" style={StyleSheet.absoluteFill as any} onPress={() => { wake(); setMenu(true); }} onLongPress={toggleFav} />
       ) : null}

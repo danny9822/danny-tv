@@ -6,7 +6,7 @@ import type { ListConfig, TvProvider, VodItem } from '../lib/types';
 import { FocusGroup } from '../platform/tv';
 import { arrange, groupLocked } from '../lib/visibility';
 import { PinGate } from '../ui/lock';
-import { useAccess, useActiveList, useAsync } from '../ui/hooks';
+import { useAccess, useActiveList, useAsync, useRowScroll } from '../ui/hooks';
 import { Button, Empty, Loading, Poster, Press } from '../ui/kit';
 import { useRecordings } from './Recordings';
 import { useNav } from '../ui/nav';
@@ -77,6 +77,7 @@ function Grid({ cat, kind, provider, listId, favs }: { cat: string; kind: 'movie
   const { width, phone } = useLayout();
   const progress = useStore((s) => s.progress);
   const [st, set] = useState<{ items: VodItem[]; page: number; more: boolean; err?: string }>();
+  const { toRow, listProps } = useRowScroll();
   const busy = useRef(false);
   const load = async (page: number, prev: VodItem[]) => {
     if (busy.current || cat === '*fav') return;
@@ -96,11 +97,11 @@ function Grid({ cat, kind, provider, listId, favs }: { cat: string; kind: 'movie
   if (!items.length) return <Empty icon="movie" title={st?.err ? 'Ne mogu učitati' : cat === '*fav' ? 'Još nemaš favorite' : 'Ovdje nema naslova'} text={st?.err ?? (cat === '*fav' ? 'Otvori naslov i odaberi Favorit.' : undefined)} />;
   return (
     <FocusGroup style={{ flex: 1 }}>
-      <FlatList data={items} key={cols} numColumns={cols} keyExtractor={(v, i) => v.id + i} initialNumToRender={cols * 3} windowSize={5} contentContainerStyle={{ paddingLeft: phone ? 6 : 0, paddingBottom: 30 }}
+      <FlatList {...listProps} removeClippedSubviews={false} data={items} key={cols} numColumns={cols} keyExtractor={(v, i) => v.id + i} initialNumToRender={cols * 3} windowSize={5} contentContainerStyle={{ paddingLeft: phone ? 6 : 0, paddingBottom: 30 }}
         onEndReachedThreshold={1.5} onEndReached={() => { if (st?.more) void load(st.page + 1, st.items); }}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const p = progress.find((x) => x.key.startsWith(`${listId}:${kind}:${item.id}:`));
-          return <View style={{ width: w + 14, marginBottom: 10 }}><Poster width={w} name={item.name} uri={item.poster} badge={Number(item.rating) > 0 ? Number(item.rating).toFixed(1).replace('.', ',') : undefined} progress={p ? p.pos / p.dur : undefined} onPress={() => nav.push({ name: 'vod', item, kind, provider, listId })} /></View>;
+          return <View style={{ width: w + 14, marginBottom: 10 }}><Poster width={w} onFocus={() => toRow(Math.floor(index / cols))} name={item.name} uri={item.poster} badge={Number(item.rating) > 0 ? Number(item.rating).toFixed(1).replace('.', ',') : undefined} progress={p ? p.pos / p.dur : undefined} onPress={() => nav.push({ name: 'vod', item, kind, provider, listId })} /></View>;
         }} />
     </FocusGroup>
   );

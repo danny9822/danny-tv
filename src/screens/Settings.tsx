@@ -176,7 +176,7 @@ function Playing() {
   return (
     <>
       <Section title="Player">
-        {HAS_EXO ? <Item title="Player" note="Automatski počinje s ExoPlayerom, a VLC preuzima ako ne uspije"><Pick k="engine" options={[['auto', 'Automatski'], ['exo', 'ExoPlayer'], ['vlc', 'VLC']]} /></Item> : null}
+        {HAS_EXO ? <Item title="Player" note="Automatski počinje s ExoPlayerom, a VLC preuzima ako ne uspije. Player koji odabereš dok gledaš kanal pamti se samo za taj kanal"><Pick k="engine" options={[['auto', 'Automatski'], ['exo', 'ExoPlayer'], ['vlc', 'VLC']]} /></Item> : null}
         <Item title="Koliko dugo stoji info traka"><Pick k="infoSecs" options={[[3, '3 s'], [5, '5 s'], [10, '10 s']]} /></Item>
         <Item title="Tipka gore na kanalu"><Pick k="zapUp" options={[[1, 'Sljedeći kanal'], [-1, 'Prethodni kanal']]} /></Item>
       </Section>

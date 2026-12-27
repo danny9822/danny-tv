@@ -94,7 +94,7 @@ test('Dodaci: manifest, popis, katalog, izvori, titlovi', async () => {
   await assert.rejects(loadAddons(`${O}/treba/manifest.json`), /podesiti/);
   assert.equal(resourceUrl(a, 'stream', 'series', 'tt1:1:2'), `${O}/dodatak/abc/stream/series/tt1%3A1%3A2.json`);
   const rows = homeRows([a]);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 7);
   assert.notEqual((await loadCatalog(rows[0], { skip: 25 }))[0].id, (await loadCatalog(rows[0]))[0].id);
   assert.ok((await searchAddons([a], 'otok'))[0].items.length > 0);
   const m = await loadMeta([a], 'series', 'tt1100');

@@ -4,6 +4,7 @@ import type { Channel, ListConfig, Programme, TvProvider } from '../lib/types';
 import { getState, useStore } from '../lib/store';
 import { useSession } from '../lib/session';
 import type { Access } from '../lib/visibility';
+import { isTV } from '../platform/tv';
 
 export function useAsync<T>(fn: () => Promise<T>, deps: any[]) {
   const [st, set] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
@@ -92,4 +93,22 @@ export function useNow(ms = 30000) {
   const [t, set] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => set(Date.now()), ms); return () => clearInterval(i); }, [ms]);
   return t;
+}
+
+/**
+ * Listanje redova na TV-u: odabrani red uvijek dođe na vrh popisa. Popis pomiče aplikacija, a ne Android,
+ * jer on pomiče samo onoliko koliko misli da treba pa zna zakasniti za jedan red.
+ */
+export function useRowScroll() {
+  const list = useRef<any>(null);
+  const at = useRef(0);
+  const toRow = useCallback((index: number) => {
+    if (!isTV || at.current === index) return;
+    at.current = index;
+    list.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+  }, []);
+  const again = useCallback((e: { index: number }) => {
+    setTimeout(() => { if (at.current === e.index) list.current?.scrollToIndex({ index: e.index, animated: true }); }, 120);
+  }, []);
+  return { toRow, listProps: { ref: list, scrollEnabled: !isTV, onScrollToIndexFailed: again } };
 }

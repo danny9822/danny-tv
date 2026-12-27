@@ -49,7 +49,7 @@ export function MultiScreen({ ids, channels, provider, listId, active }: { ids: 
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <KeepAwake />
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center' }}>
-        {list.map((id, i) => <Tile key={id} ch={by.get(id)!} w={w} h={h} on={on} loud={sel === id} first={sel === id} provider={provider} onFocus={() => setSel(id)} onPress={() => { if (!isTV && sel !== id) setSel(id); else setMenu(i); }} />)}
+        {list.map((id, i) => <Tile key={id} listId={listId} ch={by.get(id)!} w={w} h={h} on={on} loud={sel === id} first={sel === id} provider={provider} onFocus={() => setSel(id)} onPress={() => { if (!isTV && sel !== id) setSel(id); else setMenu(i); }} />)}
         {list.length < MAX ? (
           <Press label="Dodaj kanal" onPress={() => setPick(list.length)} style={(f) => ({ width: w, height: h, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: f ? C.focus : '#000', backgroundColor: C.panel })}>
             <Icon name="add" size={34} color={C.dim} /><Text style={{ color: C.dim, fontSize: 14, marginTop: 4 }}>Dodaj kanal</Text>
@@ -76,8 +76,8 @@ export function MultiScreen({ ids, channels, provider, listId, active }: { ids: 
   );
 }
 
-function Tile({ ch, w, h, on, loud, first, provider, onFocus, onPress }: { ch: Channel; w: number; h: number; on: boolean; loud: boolean; first: boolean; provider: TvProvider; onFocus: () => void; onPress: () => void }) {
-  const pb = usePlayback(() => provider.playChannel(ch), ch.id, true);
+function Tile({ listId, ch, w, h, on, loud, first, provider, onFocus, onPress }: { listId: string; ch: Channel; w: number; h: number; on: boolean; loud: boolean; first: boolean; provider: TvProvider; onFocus: () => void; onPress: () => void }) {
+  const pb = usePlayback(() => provider.playChannel(ch), `${listId}:${ch.id}`, true, true);
   const [af] = useState(first); // fokus samo pri dodavanju
   return (
     <Press autoFocus={af} label={ch.name} onFocus={onFocus} onPress={onPress} style={{ width: w, height: h, borderWidth: 3, borderColor: loud ? C.ember : '#000', overflow: 'hidden', backgroundColor: '#000' }}>

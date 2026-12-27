@@ -14,6 +14,9 @@ const svg = (t: string, w: number, hh: number, i: number) =>
 const b = (s: string) => Buffer.from(s).toString('base64');
 export const log: string[] = [];
 let lastLive = '';
+let place = '';
+let lives = 0;
+let engine = '';
 let focused = { t: 0, l: '' };
 
 export function start(port: number, video?: string) {
@@ -42,8 +45,11 @@ export function start(port: number, video?: string) {
     const raw = (s: string | Buffer, type = 'text/plain') => { res.writeHead(200, { 'Content-Type': type, ...cors }); res.end(s); };
     if (req.method === 'OPTIONS') return raw('');
     let m;
+    if (p === '/mjesto') { if (q.has('y')) place = `${q.get('y')} ${q.get('h')}`; return raw(place); }
     if (p === '/zadnji') return raw(lastLive);
-    if ((m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) lastLive = m[1];
+    if ((m = /^\/live\/ana\/tajna\/(\d+)/.exec(p))) { lastLive = m[1]; lives++; }
+    if (p === '/spojeva') return raw(String(lives));
+    if (p === '/player') { if (q.has('k')) engine = q.get('k')!; return raw(engine); }
     if (p === '/fokus') { if (q.has('l') && +q.get('t')! >= focused.t) focused = { t: +q.get('t')!, l: q.get('l')! }; return raw(focused.l); }
     if ((m = /^\/img\/(p|b|l)\/(\d+)\/(.*)$/.exec(p))) return raw(svg(m[3], ...({ p: [200, 300], b: [1280, 720], l: [160, 90] }[m[1]] as [number, number]), +m[2]), 'image/svg+xml');
     if (/^\/(live|movie|series|timeshift)\/ana\/tajna\//.test(p) || p === '/video.mp4') {
@@ -105,12 +111,12 @@ export function start(port: number, video?: string) {
     }
     // --- dodatak ---
     const A = '/dodatak/abc';
-    if (p === A + '/manifest.json') return json({ id: 'test.dodatak', name: 'Probni dodatak', version: '1.0.0', description: 'Izmišljeni naslovi za probu', types: ['movie', 'series'], idPrefixes: ['tt'], resources: ['catalog', 'meta', 'stream', { name: 'subtitles', types: ['movie', 'series'], idPrefixes: ['tt'] }], catalogs: [{ type: 'movie', id: 'top', name: 'Popularno', extra: [{ name: 'skip' }, { name: 'search' }] }, { type: 'series', id: 'topS', name: 'Popularno' }, { type: 'movie', id: 'trazi', name: 'X', extra: [{ name: 'search', isRequired: true }] }] });
+    if (p === A + '/manifest.json') return json({ id: 'test.dodatak', name: 'Probni dodatak', version: '1.0.0', description: 'Izmišljeni naslovi za probu', types: ['movie', 'series'], idPrefixes: ['tt'], resources: ['catalog', 'meta', 'stream', { name: 'subtitles', types: ['movie', 'series'], idPrefixes: ['tt'] }], catalogs: [{ type: 'movie', id: 'top', name: 'Popularno', extra: [{ name: 'skip' }, { name: 'search' }] }, { type: 'series', id: 'topS', name: 'Popularno' }, ...['Novo', 'Akcija', 'Komedije', 'Drama', 'Krimi'].map((name, i) => ({ type: 'movie', id: 'red' + i, name })), { type: 'movie', id: 'trazi', name: 'X', extra: [{ name: 'search', isRequired: true }] }] });
     if (p === '/treba/manifest.json') return json({ id: 'x', name: 'X', resources: ['stream'], behaviorHints: { configurationRequired: true } });
     if (p === '/popis.txt') return raw(`${O}${A}/manifest.json\nhttp://localhost:${port}/nema/manifest.json\n`);
     if ((m = new RegExp(`^${A}/catalog/(movie|series)/(\\w+)(?:/(.*))?\\.json$`).exec(p))) {
       const ex = new URLSearchParams(m[3] ?? '');
-      const base = m[1] === 'series' ? 100 : 0;
+      const base = m[1] === 'series' ? 100 : m[2].startsWith('red') ? 200 + 100 * +m[2].slice(3) : 0;
       const all = Array.from({ length: 60 }, (_, i) => meta(base + i));
       const s = ex.get('search');
       return json({ metas: (s ? all.filter((x) => x.name.toLowerCase().includes(s.toLowerCase())) : all).slice(+(ex.get('skip') ?? 0)).slice(0, 25) });

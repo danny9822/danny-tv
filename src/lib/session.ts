@@ -2,8 +2,8 @@
 import { useSyncExternalStore } from 'react';
 
 export type Sleep = { at: number } | { end: true };
-type S = { unlockedUntil: number; sleep?: Sleep; asleep: boolean; stop: number };
-let s: S = { unlockedUntil: 0, asleep: false, stop: 0 };
+type S = { unlockedUntil: number; sleep?: Sleep; asleep: boolean; };
+let s: S = { unlockedUntil: 0, asleep: false };
 const subs = new Set<() => void>();
 const set = (p: Partial<S>) => { s = { ...s, ...p }; subs.forEach((f) => f()); };
 export const session = () => s;
@@ -28,5 +28,3 @@ export function addSleep(min: number) {
   set({ sleep: at > Date.now() + 30e3 ? { at } : undefined });
 }
 export const setAsleep = (asleep: boolean) => set({ asleep, ...(asleep ? { sleep: undefined } : {}) });
-/** ugasi i mali pregled kanala u vodiču */
-export const stopPreview = () => set({ stop: s.stop + 1 });

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Text } from '../ui/Text';
 import { searchAddons, type Meta, type Row } from '../lib/addons';
 import { getState, isListLocked, useStore } from '../lib/store';
 import { fold, type Channel, type VodItem } from '../lib/types';
 import { allowedChannels, groupLocked, isShown, type Kind } from '../lib/visibility';
 import { useAccess, useActiveList } from '../ui/hooks';
-import { Field, HRow, Loading, Pic, Poster, Press } from '../ui/kit';
+import { Field, HRow, Loading, Pic, Poster, Press, RowBox, RowScroll } from '../ui/kit';
 import { useNav } from '../ui/nav';
 import { C } from '../ui/theme';
 
@@ -48,18 +48,18 @@ export function SearchScreen() {
   const vod = (kind: 'movie' | 'series') => (v: VodItem) => <View style={{ width: getState().settings.posterSize + 14 }}><Poster name={v.name} uri={v.poster} onPress={() => nav.push({ name: 'vod', item: v, kind, provider: provider!, listId: cfg!.id })} /></View>;
   const none = q.trim().length >= 2 && !left && !r.ch?.length && !r.movies?.length && !r.series?.length && !r.addons?.length;
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <View style={{ paddingHorizontal: 24, maxWidth: 520 }}><Field label="Traži kanale, filmove i serije" value={q} onChangeText={setQ} returnKeyType="search" /></View>
+    <RowScroll contentContainerStyle={{ paddingTop: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <RowBox top style={{ paddingHorizontal: 24, maxWidth: 520 }}><Field label="Traži kanale, filmove i serije" value={q} onChangeText={setQ} returnKeyType="search" /></RowBox>
       {left ? <View style={{ height: 50 }}><Loading /></View> : null}
       {none ? <Text style={{ color: C.dim, marginLeft: 24 }}>Nema rezultata za „{q.trim()}”.</Text> : null}
-      {r.ch?.length ? <HRow title="Kanali" data={r.ch} keyOf={(c) => c.id} itemWidth={134} render={(c, i) => (
+      {r.ch?.length ? <RowBox><HRow title="Kanali" data={r.ch} keyOf={(c) => c.id} itemWidth={134} render={(c, i) => (
         <Press label={c.name} onPress={() => nav.push({ name: 'live', channels: r.ch!, index: i, provider: provider!, listId: cfg!.id })} style={(f) => ({ width: 124, marginRight: 10, padding: 8, borderRadius: 8, backgroundColor: f ? C.focus : C.panel })}>
           {(f) => <><Pic uri={c.logo} name={c.name} fit="contain" style={{ width: '100%', height: 52, borderRadius: 4 }} /><Text numberOfLines={1} style={{ color: f ? C.onFocus : C.text, fontSize: 12, marginTop: 5 }}>{c.name}</Text></>}
         </Press>
-      )} /> : null}
-      {r.movies?.length ? <HRow title="Videoteka · Filmovi" data={r.movies} keyOf={(v) => v.id} itemWidth={getState().settings.posterSize + 14} render={vod('movie')} /> : null}
-      {r.series?.length ? <HRow title="Videoteka · Serije" data={r.series} keyOf={(v) => v.id} itemWidth={getState().settings.posterSize + 14} render={vod('series')} /> : null}
-      {r.addons?.map((a) => <HRow key={a.row.key} title={a.row.title} data={a.items} keyOf={(m) => m.id} itemWidth={getState().settings.posterSize + 14} render={(m) => <View style={{ width: getState().settings.posterSize + 14 }}><Poster name={m.name} uri={m.poster} onPress={() => nav.push({ name: 'meta', type: m.type, id: m.id, preview: m })} /></View>} />)}
-    </ScrollView>
+      )} /></RowBox> : null}
+      {r.movies?.length ? <RowBox><HRow title="Videoteka · Filmovi" data={r.movies} keyOf={(v) => v.id} itemWidth={getState().settings.posterSize + 14} render={vod('movie')} /></RowBox> : null}
+      {r.series?.length ? <RowBox><HRow title="Videoteka · Serije" data={r.series} keyOf={(v) => v.id} itemWidth={getState().settings.posterSize + 14} render={vod('series')} /></RowBox> : null}
+      {r.addons?.map((a) => <RowBox key={a.row.key}><HRow title={a.row.title} data={a.items} keyOf={(m) => m.id} itemWidth={getState().settings.posterSize + 14} render={(m) => <View style={{ width: getState().settings.posterSize + 14 }}><Poster name={m.name} uri={m.poster} onPress={() => nav.push({ name: 'meta', type: m.type, id: m.id, preview: m })} /></View>} /></RowBox>)}
+    </RowScroll>
   );
 }

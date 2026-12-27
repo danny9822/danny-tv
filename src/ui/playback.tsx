@@ -12,9 +12,14 @@ import type { EngineKind, EngineRef, Fit, Track } from './engine.types';
 import { Button, Press, Icon, type IconName } from './kit';
 import { C } from './theme';
 
-/** Zajednička logika: dohvati link, pusti ga, prebaci na drugi player ako prvi ne uspije. */
-export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, id: string, live: boolean) {
-  const pref = useStore((s) => s.settings.engine);
+/**
+ * Zajednička logika: dohvati link, pusti ga, prebaci na drugi player ako prvi ne uspije.
+ * Prazan id znači da ništa ne svira. S remember se ručno odabrani player pamti za taj id (kanal).
+ */
+export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, id: string, live: boolean, remember = false) {
+  const chosen = useStore((s) => (remember ? s.engines[id] : undefined));
+  const setting = useStore((s) => s.settings.engine);
+  const pref = chosen ?? setting;
   const first: EngineKind = !HAS_EXO || pref === 'vlc' ? 'vlc' : 'exo';
   const [src, setSrc] = useState<(Playable & { ytId?: string }) | null>(null);
   const [kind, setKind] = useState<EngineKind>(first);
@@ -33,6 +38,7 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
   useEffect(() => {
     let on = true;
     setSrc(null); setError(undefined); setBuffering(true); setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined);
+    if (!id) return;
     loadRef.current().then((s) => on && setSrc(s), (e) => on && (setError(e?.message ?? 'Ne mogu dohvatiti link.'), setBuffering(false)));
     return () => { on = false; };
   }, [id, run]);
@@ -50,7 +56,7 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
 
   const fail = useCallback((m: string) => {
     tries.current++;
-    if (tries.current === 1 && HAS_EXO && getState().settings.engine === 'auto') {
+    if (tries.current === 1 && HAS_EXO && (remember && getState().engines[id] ? false : getState().settings.engine === 'auto')) {
       setKind((k) => (k === 'exo' ? 'vlc' : 'exo'));
       setBuffering(true);
     } else if (live && tries.current < 5) {
@@ -59,13 +65,14 @@ export function usePlayback(load: () => Promise<Playable & { ytId?: string }>, i
       setError(m);
       setBuffering(false);
     }
-  }, [live]);
+  }, [live, id, remember]);
 
   return {
     src, kind, error, buffering, tracks, audio, text, pos, setAudio, setText, setBuffering, setTracks, fail,
     ok: () => { tries.current = 0; },
     retry: () => { tries.current = 0; setRun((r) => r + 1); },
-    switchEngine: HAS_EXO ? () => { setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined); setError(undefined); setBuffering(true); setKind(kind === 'exo' ? 'vlc' : 'exo'); } : undefined,
+    switchEngine: HAS_EXO ? () => { const k: EngineKind = kind === 'exo' ? 'vlc' : 'exo'; if (remember) setState((s) => ({ engines: { ...s.engines, [id]: k } })); tries.current = 0; setTracks({ audio: [], text: [] }); setAudio(undefined); setText(undefined); setError(undefined); setBuffering(true); setKind(k); } : undefined,
+    remember,
   };
 }
 export type Playback = ReturnType<typeof usePlayback>;
@@ -138,7 +145,7 @@ export function commonOptions(pb: Playback, fit: Fit, setFit: (f: Fit) => void) 
   return [
     { title: 'Zvuk', items: pb.tracks.audio.length ? pb.tracks.audio.map((t, i) => ({ key: 'a' + t.id, label: t.name, on: pb.audio === undefined ? i === 0 : pb.audio === t.id, act: () => pb.setAudio(t.id) })) : [{ key: 'a', label: 'Samo jedan zapis', on: true, act: () => undefined }] },
     { title: 'Slika', items: FITS.map((f) => ({ key: f.v, label: f.label, on: fit === f.v, act: () => setFit(f.v) })) },
-    ...(pb.switchEngine ? [{ title: 'Player (promijeni ako nema zvuka ili slika šteka)', items: (['exo', 'vlc'] as const).map((k) => ({ key: k, label: k === 'exo' ? 'ExoPlayer' : 'VLC', on: pb.kind === k, act: () => { if (pb.kind !== k) pb.switchEngine!(); } })) }] : []),
+    ...(pb.switchEngine ? [{ title: pb.remember ? 'Player (pamti se za ovaj kanal)' : 'Player (promijeni ako nema zvuka ili slika šteka)', items: (['exo', 'vlc'] as const).map((k) => ({ key: k, label: k === 'exo' ? 'ExoPlayer' : 'VLC', on: pb.kind === k, act: () => { if (pb.kind !== k) pb.switchEngine!(); } })) }] : []),
   ];
 }
 

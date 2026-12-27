@@ -5,6 +5,7 @@ import { canPage, homeRows, loadCatalog, loadMeta, type Meta, type Row } from '.
 import { getState, setState, useStore } from '../lib/store';
 import { Button, Empty, HRow, Poster } from '../ui/kit';
 import { useNav } from '../ui/nav';
+import { useRowScroll } from '../ui/hooks';
 import { C, useLayout } from '../ui/theme';
 import { Backdrop, facts } from './Details';
 
@@ -32,6 +33,8 @@ export function DiscoverScreen({ active }: { active: boolean }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const cont = progress.filter((p) => p.meta);
+  const { toRow, listProps } = useRowScroll();
+  const all = useMemo<(Row | { key: '*cont' | '*lib' })[]>(() => [...(cont.length ? [{ key: '*cont' as const }] : []), ...(library.length ? [{ key: '*lib' as const }] : []), ...rows], [!cont.length, !library.length, rows]);
   const open = useCallback((m: Meta) => nav.push({ name: 'meta', type: m.type, id: m.id, preview: m }), []);
 
   if (!rows.length && !library.length) {
@@ -52,23 +55,23 @@ export function DiscoverScreen({ active }: { active: boolean }) {
           </View>
         ) : null}
       </View>
-      <FlatList data={rows} keyExtractor={(r) => r.key} initialNumToRender={3} windowSize={5} removeClippedSubviews={false} showsVerticalScrollIndicator={false}
+      <FlatList {...listProps} data={all} extraData={[cont, library]} keyExtractor={(r) => r.key} initialNumToRender={4} windowSize={7} removeClippedSubviews={false} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 60 }}
-        ListHeaderComponent={
-          <>
-            {cont.length ? <HRow title="Nastavi gledati (drži OK za brisanje)" data={cont} keyOf={(p) => p.key} itemWidth={pw} render={(p) => {
+        renderItem={({ item, index }) => {
+          if (item.key === '*cont') {
+            return <HRow title="Nastavi gledati (drži OK za brisanje)" data={cont} keyOf={(p) => p.key} itemWidth={pw} render={(p) => {
               const m = stub({ ...p.meta!, name: p.title, poster: p.poster });
-              return <View style={{ width: pw }}><Poster name={p.title} uri={p.poster} progress={p.dur ? p.pos / p.dur : 0} onFocus={() => focus(m)} onPress={() => open(m)} onLongPress={() => setState((x) => ({ progress: x.progress.filter((y) => y.key !== p.key) }))} /></View>;
-            }} /> : null}
-            {library.length ? <HRow title="Moja biblioteka" data={library} keyOf={(p) => p.id} itemWidth={pw} render={(p) => <View style={{ width: pw }}><Poster name={p.name} uri={p.poster} onFocus={() => focus(stub(p))} onPress={() => open(stub(p))} /></View>} /> : null}
-          </>
-        }
-        renderItem={({ item, index }) => <CatalogRow row={item} first={index === 0} onFocus={focus} onOpen={open} setHero={setHero} />} />
+              return <View style={{ width: pw }}><Poster name={p.title} uri={p.poster} progress={p.dur ? p.pos / p.dur : 0} onFocus={() => { toRow(index); focus(m); }} onPress={() => open(m)} onLongPress={() => setState((x) => ({ progress: x.progress.filter((y) => y.key !== p.key) }))} /></View>;
+            }} />;
+          }
+          if (item.key === '*lib') return <HRow title="Moja biblioteka" data={library} keyOf={(p) => p.id} itemWidth={pw} render={(p) => <View style={{ width: pw }}><Poster name={p.name} uri={p.poster} onFocus={() => { toRow(index); focus(stub(p)); }} onPress={() => open(stub(p))} /></View>} />;
+          return <CatalogRow row={item as Row} index={index} first={item === rows[0]} toRow={toRow} onFocus={focus} onOpen={open} setHero={setHero} />;
+        }} />
     </View>
   );
 }
 
-const CatalogRow = memo(function CatalogRow({ row, first, onFocus, onOpen, setHero }: { row: Row; first: boolean; onFocus: (m: Meta) => void; onOpen: (m: Meta) => void; setHero: (f: any) => void }) {
+const CatalogRow = memo(function CatalogRow({ row, index, toRow, first, onFocus, onOpen, setHero }: { row: Row; index: number; toRow: (i: number) => void; first: boolean; onFocus: (m: Meta) => void; onOpen: (m: Meta) => void; setHero: (f: any) => void }) {
   const [items, setItems] = useState<Meta[]>();
   const [err, setErr] = useState(false);
   const busy = useRef(false);
@@ -93,6 +96,6 @@ const CatalogRow = memo(function CatalogRow({ row, first, onFocus, onOpen, setHe
   if (!items) return <View style={{ height: 60 + getState().settings.posterSize * 1.5, paddingLeft: 24 }}><Text style={{ color: C.text, fontSize: 14, fontWeight: '600', marginBottom: 6 }}>{row.title}</Text><View style={{ flexDirection: 'row', gap: 10 }}>{Array.from({ length: 8 }, (_, i) => <View key={i} style={{ width: getState().settings.posterSize, height: getState().settings.posterSize * 1.5, borderRadius: 6, backgroundColor: C.panel }} />)}</View></View>;
   return (
     <HRow title={row.title} data={items} keyOf={(m) => m.id} itemWidth={w + 14} onEnd={() => more(items)}
-      render={(m, i) => <View style={{ width: w + 14 }}><Poster wide={wide} width={w} name={m.name} uri={m.poster} autoFocus={first && i === 0} onFocus={() => onFocus(m)} onPress={() => onOpen(m)} /></View>} />
+      render={(m, i) => <View style={{ width: w + 14 }}><Poster wide={wide} width={w} name={m.name} uri={m.poster} autoFocus={first && i === 0} onFocus={() => { toRow(index); onFocus(m); }} onPress={() => onOpen(m)} /></View>} />
   );
 });

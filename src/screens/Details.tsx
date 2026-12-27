@@ -7,7 +7,7 @@ import { setState, useStore } from '../lib/store';
 import type { Episode, SeriesInfo, TvProvider, VodInfo, VodItem } from '../lib/types';
 import { FocusGroup, isTV } from '../platform/tv';
 import { useAsync } from '../ui/hooks';
-import { Button, Empty, ErrorText, Loading, Pic, Press } from '../ui/kit';
+import { Button, Empty, ErrorText, Loading, Pic, Press, RowBox, RowScroll } from '../ui/kit';
 import { useNav, type PlayRequest } from '../ui/nav';
 import { alpha, bytes, C, clock, useLayout } from '../ui/theme';
 import { Trailer } from '../ui/Trailer';
@@ -82,16 +82,16 @@ function Page({ title, logo, line, plot, cast, backdrop, trailer, active, button
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Backdrop uri={backdrop} trailer={trailer} active={active} height={phone ? (width * 9) / 16 : height * 0.86} />
-      <ScrollView contentContainerStyle={{ paddingTop: phone ? (width * 9) / 16 - 30 : height * 0.17, paddingBottom: 30 }}>
-        <View style={{ paddingHorizontal: 28, maxWidth: phone ? undefined : 500 }}>
+      <RowScroll contentContainerStyle={{ paddingTop: phone ? (width * 9) / 16 - 30 : height * 0.17, paddingBottom: 30 }}>
+        <RowBox top style={{ paddingHorizontal: 28, maxWidth: phone ? undefined : 500 }}>
           {logo ? <Image source={{ uri: logo }} resizeMode="contain" accessibilityLabel={title} style={{ width: 260, height: 82, alignSelf: 'flex-start' }} /> : <Text numberOfLines={2} style={{ color: C.text, fontSize: 30, lineHeight: 35, fontWeight: '800' }}>{title}</Text>}
           <Text style={{ color: C.dim, fontSize: 13, marginTop: 8 }}>{line}</Text>
           {plot ? <Text numberOfLines={5} style={{ color: C.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>{plot}</Text> : null}
           {cast ? <Text numberOfLines={1} style={{ color: C.faint, fontSize: 12, marginTop: 6 }}>{cast}</Text> : null}
           <FocusGroup style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>{buttons}{!isTV ? <Button title="Natrag" icon="arrow-back" onPress={nav.back} /> : null}</FocusGroup>
-        </View>
-        {children}
-      </ScrollView>
+        </RowBox>
+        {children ? <RowBox>{children}</RowBox> : null}
+      </RowScroll>
     </View>
   );
 }

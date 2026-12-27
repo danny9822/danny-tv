@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { ActivityIndicator, AppState, BackHandler, Image, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
-import { lock, setAsleep, session, stopPreview, useSession } from './src/lib/session';
+import { lock, setAsleep, session, useSession } from './src/lib/session';
 import { getState, hydrate, save, useStore } from './src/lib/store';
 import { FocusMemoryCtx, useLayerFocus, useReturnFocus } from './src/platform/focus';
 import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
@@ -23,6 +23,7 @@ import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
 import { Button, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
 import { PinGate } from './src/ui/lock';
+import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
 import { applyTheme, C, useLayout } from './src/ui/theme';
@@ -35,6 +36,8 @@ const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'settings', icon: 'settings' },
 ];
 
+const onAir = (r: Route) => { if (r.name === 'live') putOnAir({ ch: r.channels[r.index], provider: r.provider, listId: r.listId }); };
+
 export default function App() {
   const ready = useStore((s) => s.ready);
   const [shown, setShown] = useState(false);
@@ -46,6 +49,7 @@ export default function App() {
   const [stack, setStack] = useState<{ key: number; r: Route }[]>([]);
   const { phone } = useLayout();
   useEffect(() => {
+    freshStart();
     const t0 = Date.now();
     void hydrate().then(() => {
       const st = getState().settings;
@@ -63,8 +67,8 @@ export default function App() {
   }, []);
   const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const nav = useMemo<Nav>(() => ({
-    push: (r) => setStack((s) => [...s, { key: Date.now() + Math.random(), r }]),
-    replace: (r) => setStack((s) => [...s.slice(0, -1), { key: Date.now() + Math.random(), r }]),
+    push: (r) => { onAir(r); setStack((s) => [...s, { key: Date.now() + Math.random(), r }]); },
+    replace: (r) => { onAir(r); setStack((s) => [...s.slice(0, -1), { key: Date.now() + Math.random(), r }]); },
     back,
     goTab: setTab,
   }), []);
@@ -81,7 +85,7 @@ export default function App() {
   const onLongBack = useRef(() => undefined as void);
   onLongBack.current = () => {
     const i = stack.findIndex((x) => ['live', 'multi', 'play'].includes(x.r.name));
-    if (i < 0 || stack[i].r.name !== 'play') { stopPreview(); setStack([]); setTab(st.startTab as Tab); } else setStack((x) => x.slice(0, i));
+    if (i < 0 || stack[i].r.name !== 'play') { stopOnAir(); setStack([]); setTab(st.startTab as Tab); } else setStack((x) => x.slice(0, i));
   };
   useEffect(() => {
     const sub = Power?.addListener('longBack', () => onLongBack.current());
@@ -100,19 +104,22 @@ export default function App() {
   const home = top < 0;
   return (
     <NavCtx.Provider value={nav}>
+      <StageProvider where={asleep ? 'other' : home ? 'home' : stack[top].r.name === 'live' ? 'live' : 'other'}>
       <View key={look} style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar barStyle="light-content" hidden={isTV || stack[top]?.r.name === 'play' || stack[top]?.r.name === 'live'} />
-        <Layer on={home && !asleep}>
+        <StageSurface />
+        <Layer clear on={home && !asleep}>
           <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
             <Menu tab={tab} onTab={setTab} phone={phone} />
             <View key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></View>
           </View>
         </Layer>
         {home && !asleep ? <UpdateCard /> : null}
-        {stack.map((s, i) => <Layer key={s.key} on={i === top && !asleep}><Screen r={s.r} active={i === top && !asleep} /></Layer>)}
+        {stack.map((s, i) => <Layer key={s.key} clear={s.r.name === 'live'} on={i === top && !asleep}><Screen r={s.r} active={i === top && !asleep} /></Layer>)}
         {exit ? <ExitAsk onStay={() => setExit(false)} /> : null}
         {asleep ? <Asleep /> : <SleepWatch />}
       </View>
+      </StageProvider>
     </NavCtx.Provider>
   );
 }
@@ -124,7 +131,7 @@ function ExitAsk({ onStay }: { onStay: () => void }) {
         <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 }}>Izaći iz aplikacije?</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button autoFocus title="Ostani" onPress={onStay} />
-          <Button title="Izađi" onPress={() => { onStay(); stopPreview(); BackHandler.exitApp(); }} />
+          <Button title="Izađi" onPress={() => { onStay(); stopOnAir(); BackHandler.exitApp(); }} />
         </View>
       </FocusGroup>
     </View>
@@ -138,11 +145,11 @@ const Splash = () => (
     <ActivityIndicator color="#FF8A3C" style={{ marginTop: 18 }} />
   </View>
 );
-function Layer({ on, children }: { on: boolean; children: React.ReactNode }) {
+function Layer({ on, clear, children }: { on: boolean; clear?: boolean; children: React.ReactNode }) {
   const mem = useLayerFocus(on);
   return (
     <FocusMemoryCtx.Provider value={mem}>
-      <FocusLayer on={on} style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusLayer>
+      <FocusLayer on={on} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && { display: 'none' }]}>{children}</FocusLayer>
     </FocusMemoryCtx.Provider>
   );
 }
