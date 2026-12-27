@@ -4,7 +4,8 @@ import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, TextInput, V
 import { Text } from './Text';
 import build from '../build.json';
 import { getState } from '../lib/store';
-import { anywhere, useFocusMemory } from '../platform/focus';
+import { REMOTE_FOCUS } from '../platform/focusEvents';
+import { anywhere, useFocusEvents, useFocusMemory } from '../platform/focus';
 import { FocusGroup, isTV } from '../platform/tv';
 import { C } from './theme';
 
@@ -21,6 +22,13 @@ export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabl
   const ref = useRef<any>(null);
   useEffect(() => { if (autoFocus) mem.preferred = ref; }, [autoFocus]);
   const attach = useCallback((el: any) => { ref.current = el; viewRef?.(el); if (el && autoFocus && !isNative) focusOnMount(el); }, [autoFocus, viewRef]);
+  const change = (on: boolean) => {
+    setF(on);
+    if (!on) return onBlur?.();
+    if ((build as any).debug) void fetch(`${(build as any).debug}/fokus?l=${encodeURIComponent(label ?? '')}&t=${Date.now()}`).catch(() => undefined); mem.last = ref; anywhere.last = ref;
+    onFocus?.();
+  };
+  useFocusEvents(ref, change);
   return (
     <Pressable
       ref={attach}
@@ -31,8 +39,8 @@ export function Press({ onPress, onLongPress, onFocus, onBlur, autoFocus, disabl
       {...({ hasTVPreferredFocus: autoFocus, ...(autoFocus && !isNative ? { autoFocus: true } : {}) } as any)}
       onPress={onPress}
       onLongPress={onLongPress}
-      onFocus={() => { setF(true); if ((build as any).debug) console.log(`FOKUS[${label ?? ''}]`); mem.last = ref; anywhere.last = ref; onFocus?.(); }}
-      onBlur={() => { setF(false); onBlur?.(); }}
+      onFocus={REMOTE_FOCUS ? undefined : () => change(true)}
+      onBlur={REMOTE_FOCUS ? undefined : () => change(false)}
       style={({ pressed }) => [{ outlineWidth: 0 } as any, typeof style === 'function' ? style(f && isTV) : style, pressed && { opacity: 0.75 }]}
     >
       {typeof children === 'function' ? children(f && isTV) : children}
