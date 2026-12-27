@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
 import { loadMeta, loadStreams, loadSubtitles, normalizeStream, type Meta, type MetaVideo, type Stream } from '../lib/addons';
@@ -163,7 +163,7 @@ export function MetaScreen({ type, id, preview, active }: { type: string; id: st
 }
 
 /** Izbor izvora za film ili epizodu */
-export function StreamsScreen({ meta, videoId, title }: { meta: Meta; videoId: string; title: string }) {
+export function StreamsScreen({ meta, videoId, title, like }: { meta: Meta; videoId: string; title: string; like?: Stream }) {
   const nav = useNav();
   const addons = useStore((s) => s.addons);
   const { phone } = useLayout();
@@ -186,9 +186,16 @@ export function StreamsScreen({ meta, videoId, title }: { meta: Meta; videoId: s
       title: meta.name, subtitle: title || meta.releaseInfo, poster: meta.poster, progressKey: `meta:${meta.id}:${videoId}`, meta: { type: meta.type, id: meta.id, videoId },
       load: async () => ({ url: s.url ?? '', headers: s.headers, ytId: s.url ? undefined : s.ytId }),
       subtitles: () => loadSubtitles(addons, meta.type, videoId, s),
-      next: nv ? { title: nv.title, go: () => { nav.back(); nav.replace({ name: 'streams', meta, videoId: nv.id, title: `${nv.season}. sezona, ${nv.episode}. epizoda   ${nv.title}` }); } } : undefined,
+      next: nv ? { title: nv.title, go: () => { nav.back(); nav.replace({ name: 'streams', meta, videoId: nv.id, title: `${nv.season}. sezona, ${nv.episode}. epizoda   ${nv.title}`, like: s }); } } : undefined,
     },
   });
+  // iz prethodne epizode nastavljamo na istom izvoru; ako ga nema, korisnik bira s popisa
+  const went = useRef(false);
+  useEffect(() => {
+    if (!like || went.current) return;
+    const same = streams.find((x) => x.url && x.addon === like.addon && like.bingeGroup && x.bingeGroup === like.bingeGroup) ?? streams.find((x) => x.url && x.addon === like.addon && x.name === like.name);
+    if (same) { went.current = true; play(same); }
+  }, [streams]);
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Backdrop uri={meta.background} active={false} height="100%" />
