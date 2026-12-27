@@ -5,7 +5,8 @@ import { channelWatched, getState, setState, toggle, useStore } from '../lib/sto
 import type { Channel, TvProvider } from '../lib/types';
 import { FocusGroup, isTV, useRemote } from '../platform/tv';
 import { useBack } from '../ui/back';
-import { putOnAir, useStage } from '../ui/stage';
+import { ExternalPanel } from '../ui/External';
+import { lend, putOnAir, useStage } from '../ui/stage';
 import { allowedChannels } from '../lib/visibility';
 import { nowPlaying, useAccess, useEpg, useNow } from '../ui/hooks';
 import { Button, Icon, Pic, Press } from '../ui/kit';
@@ -31,7 +32,7 @@ export function LiveScreen({ channels: from, index, provider, listId, active = t
   useLayoutEffect(() => putOnAir({ ch, provider, listId }), [ch]);
   const [info, setInfo] = useState(true);
   const [list, setList] = useState(false);
-  const [panel, setPanel] = useState<'more' | 'sleep' | 'rec' | false>(false);
+  const [panel, setPanel] = useState<'more' | 'sleep' | 'rec' | 'ext' | false>(false);
   const sleep = useSession((x) => x.sleep);
   const asleep = useSession((x) => x.asleep);
   const [digits, setDigits] = useState('');
@@ -112,7 +113,7 @@ export function LiveScreen({ channels: from, index, provider, listId, active = t
       <StatsBox pb={pb} />
       {notice ? <Text style={{ position: 'absolute', top: 24, alignSelf: 'center', color: C.text, fontSize: 14, backgroundColor: 'rgba(8,10,13,0.9)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8, overflow: 'hidden' }}>{notice}</Text> : null}
       {pb.buffering && !pb.error && !held ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator size="large" color={C.ember} /></View> : null}
-      {pb.error ? <PlayError pb={pb} onBack={nav.back} /> : null}
+      {pb.error && panel !== 'ext' ? <PlayError pb={pb} onBack={nav.back} onExternal={Power ? () => setPanel('ext') : undefined} /> : null}
       {digits ? <Text style={{ position: 'absolute', top: 28, right: 32, color: C.text, fontSize: 34, fontWeight: '700' }}>{digits}</Text> : null}
 
       {(info || menu) && !moving && !list && !pb.error ? (
@@ -144,9 +145,11 @@ export function LiveScreen({ channels: from, index, provider, listId, active = t
               <Button small icon={fav ? 'star' : 'star-border'} title={fav ? 'Makni iz favorita' : 'U favorite'} onPress={toggleFav} />
               {ch.archiveDays && cur && provider.archiveSeek ? <Button small icon="replay" title="Od početka" onPress={() => nav.push({ name: 'play', req: archiveReq(ch, cur, provider, listId) })} /> : null}
               {ch.archiveDays ? <Button small icon="history" title="Gledaj unatrag" onPress={() => nav.push({ name: 'catchup', ch, provider, listId })} /> : null}
+              <Button small icon="event-note" title="Raspored" onPress={() => nav.push({ name: 'schedule', ch, provider, listId })} />
               <Button small icon="grid-view" title="Više kanala" onPress={() => nav.replace({ name: 'multi', ids: [ch.id], channels, provider, listId })} />
               {Power ? <Button small icon="fiber-manual-record" active={!!recNow} title={recNow ? 'Snima se' : 'Snimi'} onPress={() => { setMenu(false); setPanel('rec'); }} /> : null}
               <Button small icon="tune" title="Zvuk i slika" onPress={() => { setMenu(false); setPanel('more'); }} />
+              {Power ? <Button small icon="open-in-new" title="Vanjski player" onPress={() => { setMenu(false); setPanel('ext'); }} /> : null}
               <Button small icon="bedtime" title={sleepLabel(sleep) ?? 'Sleep timer'} active={!!sleep} onPress={() => { setMenu(false); setPanel('sleep'); }} />
               {!isTV ? <Button small icon="keyboard-arrow-up" title="Sljedeći" onPress={() => zap(1)} /> : null}
               {!isTV ? <Button small icon="keyboard-arrow-down" title="Prethodni" onPress={() => zap(-1)} /> : null}
@@ -163,6 +166,7 @@ export function LiveScreen({ channels: from, index, provider, listId, active = t
           <Press style={{ flex: 1 }} label="Zatvori popis" onPress={() => setList(false)} />
         </View>
       ) : null}
+      {panel === 'ext' ? <ExternalPanel title={ch.name} load={() => provider.playChannel(ch)} onLeave={() => lend(true)} onClose={() => setPanel(false)} /> : null}
       {panel === 'rec' ? <RecordPanel ch={ch} cur={cur} provider={provider} listId={listId} now={recNow} onClose={() => { setPanel(false); recs.reload(); }} /> : null}
       {panel === 'sleep' ? <SidePanel title="Sleep timer" onClose={() => setPanel(false)} groups={sleepGroups(sleep, cur ? { label: `Na kraju emisije (${time(cur.stop)})`, value: { at: cur.stop } } : undefined)} /> : null}
       {panel === 'more' ? <SidePanel title="Zvuk i slika" onClose={() => setPanel(false)} groups={[

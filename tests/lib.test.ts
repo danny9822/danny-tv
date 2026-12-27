@@ -198,3 +198,11 @@ test('Ažuriranje: uspoređuje verzije i prima samo svoj repozitorij', async () 
   assert.equal((await latestRelease('ana/danny-tv', O)).version, '1.0.12');
   await assert.rejects(latestRelease('ana/lazni', O), /nema aplikacije/);
 });
+
+test('EPG: raspakiravanje u komadima daje isto', async () => {
+  const { gunzip } = await import('../src/lib/guide');
+  const zlib = await import('node:zlib');
+  const text = Array.from({ length: 60000 }, (_, i) => `<programme id="${i}">Čaša ${i * 7919}</programme>`).join('');
+  const out = await gunzip(new Uint8Array(zlib.gzipSync(Buffer.from(text))));
+  assert.equal(new TextDecoder().decode(out), text);
+});

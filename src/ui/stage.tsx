@@ -13,7 +13,7 @@ import { useLayout } from './theme';
  * pa se pri prijelazu mijenja samo veličina slike, a prijenos teče bez prekida.
  */
 type OnAir = { ch: Channel; provider: TvProvider; listId: string };
-type S = { on?: OnAir; quiet: boolean; slot: boolean };
+type S = { on?: OnAir; quiet: boolean; slot: boolean; away?: boolean };
 let s: S = { quiet: false, slot: false };
 const subs = new Set<() => void>();
 const set = (p: Partial<S>) => { s = { ...s, ...p }; subs.forEach((f) => f()); };
@@ -31,7 +31,9 @@ export const start = { fresh: true };
 export const freshStart = () => { start.fresh = true; set({ on: undefined, quiet: false }); };
 export const useOnAir = (listId: string) => { const { on } = useS(); return on?.listId === listId ? on.ch : undefined; };
 /** vodič javlja da na njemu postoji mjesto za mali pregled */
-export function usePreviewSlot() { useEffect(() => { set({ slot: true }); return () => set({ slot: false }); }, []); }
+export function usePreviewSlot(shown: boolean) { useEffect(() => { if (!shown) return; set({ slot: true }); return () => set({ slot: false }); }, [shown]); }
+/** Vanjski player preuzima kanal: naš pušta vezu dok se korisnik ne vrati */
+export const lend = (away: boolean) => set({ away });
 
 export const PREVIEW = { top: 14, right: 14, width: 277, height: 156 };
 type View_ = 'full' | 'preview' | 'off';
@@ -46,8 +48,8 @@ const Ctx = createContext<StageValue>(null as any);
 export const useStage = () => useContext(Ctx);
 
 export function StageProvider({ where, children }: { where: 'live' | 'home' | 'other'; children: React.ReactNode }) {
-  const { on, slot } = useS();
-  const view: View_ = !on ? 'off' : where === 'live' ? 'full' : where === 'home' && slot ? 'preview' : 'off';
+  const { on, slot, away } = useS();
+  const view: View_ = !on || away ? 'off' : where === 'live' ? 'full' : where === 'home' && slot ? 'preview' : 'off';
   const key = view === 'off' || !on ? '' : `${on.listId}:${on.ch.id}`;
   const [shiftState, setShift] = useState<Shift>();
   const shift = shiftState?.key === key ? shiftState : undefined;
@@ -70,7 +72,7 @@ export function StageProvider({ where, children }: { where: 'live' | 'home' | 'o
   const goLive = useCallback(() => { setShift(undefined); Power?.stopShift(); }, []);
   // promjena kanala, izlazak ili gašenje TV-a: spremljeni dio se briše
   useEffect(() => { if (shiftState && shiftState.key !== key) goLive(); }, [key]);
-  useEffect(() => { const a = AppState.addEventListener('change', (x) => { if (x === 'background') goLive(); }); return () => a.remove(); }, []);
+  useEffect(() => { const a = AppState.addEventListener('change', (x) => { if (x === 'background') goLive(); if (x === 'active') lend(false); }); return () => a.remove(); }, []);
   const now = useRef(shift); now.current = shift;
   const canPause = !!Power && !!key && !pb.error && (!!shift || !!pb.src?.url);
   const togglePause = useCallback(() => {

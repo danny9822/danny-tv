@@ -16,7 +16,8 @@ export function DiscoverScreen({ active }: { active: boolean }) {
   const library = useStore((s) => s.library);
   const progress = useStore((s) => s.progress);
   const rows = useMemo(() => homeRows(addons), [addons]);
-  const [hero, setHero] = useState<Meta>();
+  const box = useRef<{ hero?: Meta; set?: (m: any) => void }>({}).current; // istaknuti naslov crta samo svoj dio, redovi miruju
+  const setHero = useCallback((v: any) => { box.hero = typeof v === 'function' ? v(box.hero) : v; box.set?.(box.hero); }, []);
   const timer = useRef<any>(undefined);
   const want = useRef('');
 
@@ -45,16 +46,7 @@ export function DiscoverScreen({ active }: { active: boolean }) {
   const stub = (p: { type: string; id: string; name: string; poster?: string }): Meta => ({ id: p.id, type: p.type, name: p.name, poster: p.poster });
   return (
     <View style={{ flex: 1 }}>
-      <Backdrop uri={hero?.background ?? hero?.poster} trailer={hero?.trailer} active={active} height={phone ? (width * 9) / 16 : height * 0.68} />
-      <View pointerEvents="none" style={{ height: heroH, justifyContent: 'flex-end', paddingHorizontal: 26, paddingBottom: 14 }}>
-        {hero ? (
-          <View style={{ maxWidth: 440 }}>
-            {hero.logo ? <Image source={{ uri: hero.logo }} accessibilityLabel={hero.name} resizeMode="contain" style={{ width: 220, height: 68 }} /> : <Text numberOfLines={2} style={{ color: C.text, fontSize: 28, lineHeight: 32, fontWeight: '800' }}>{hero.name}</Text>}
-            <Text numberOfLines={1} style={{ color: C.dim, fontSize: 12, marginTop: 6 }}>{facts([hero.releaseInfo, hero.imdbRating && `IMDb ${hero.imdbRating}`, hero.runtime, hero.genres?.slice(0, 3).join(', ')])}</Text>
-            {!phone ? <Text numberOfLines={3} style={{ color: C.text, fontSize: 13, lineHeight: 18, marginTop: 5 }}>{hero.description}</Text> : null}
-          </View>
-        ) : null}
-      </View>
+      <Hero box={box} active={active} height={heroH} />
       <FlatList {...listProps} data={all} extraData={[cont, library]} keyExtractor={(r) => r.key} initialNumToRender={4} windowSize={7} removeClippedSubviews={false} showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 60 }}
         renderItem={({ item, index }) => {
@@ -68,6 +60,26 @@ export function DiscoverScreen({ active }: { active: boolean }) {
           return <CatalogRow row={item as Row} index={index} first={item === rows[0]} toRow={toRow} onFocus={focus} onOpen={open} setHero={setHero} />;
         }} />
     </View>
+  );
+}
+
+function Hero({ box, active, height: heroH }: { box: { hero?: Meta; set?: (m: any) => void }; active: boolean; height: number }) {
+  const { height, width, phone } = useLayout();
+  const [hero, set] = useState(box.hero);
+  useEffect(() => { box.set = set; set(box.hero); return () => { box.set = undefined; }; }, []);
+  return (
+    <>
+      <Backdrop uri={hero?.background ?? hero?.poster} trailer={hero?.trailer} active={active} height={phone ? (width * 9) / 16 : height * 0.68} />
+      <View pointerEvents="none" style={{ height: heroH, justifyContent: 'flex-end', paddingHorizontal: 26, paddingBottom: 14 }}>
+        {hero ? (
+          <View style={{ maxWidth: 440 }}>
+            {hero.logo ? <Image source={{ uri: hero.logo }} accessibilityLabel={hero.name} resizeMode="contain" style={{ width: 220, height: 68 }} /> : <Text numberOfLines={2} style={{ color: C.text, fontSize: 28, lineHeight: 32, fontWeight: '800' }}>{hero.name}</Text>}
+            <Text numberOfLines={1} style={{ color: C.dim, fontSize: 12, marginTop: 6 }}>{facts([hero.releaseInfo, hero.imdbRating && `IMDb ${hero.imdbRating}`, hero.runtime, hero.genres?.slice(0, 3).join(', ')])}</Text>
+            {!phone ? <Text numberOfLines={3} style={{ color: C.text, fontSize: 13, lineHeight: 18, marginTop: 5 }}>{hero.description}</Text> : null}
+          </View>
+        ) : null}
+      </View>
+    </>
   );
 }
 

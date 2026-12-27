@@ -30,6 +30,9 @@ export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
   return <View {...props} collapsable={false} {...({ tvFocusable: on } as any)} />;
 }
 
+/** Dok je preko svega otvoreno pitanje, ekrani ispod ne smiju reagirati na tipke */
+export const remoteLock = { on: false };
+
 /**
  * Tipke daljinskog. Android TV običnu tipku javi tek kad se pusti (action 1), a dugi pritisak
  * javi dvaput: na početku i na kraju. `up` je true samo za kraj dugog pritiska.
@@ -41,6 +44,7 @@ export function useRemote(handler: (key: string, up: boolean) => void) {
     if (e.eventType === 'focus' || e.eventType === 'blur') return; // to nisu tipke
     const long = e.eventType.startsWith('long');
     if (!long && e.eventKeyAction === 0) return;
+    if (remoteLock.on) return;
     ref.current(e.eventType, long && e.eventKeyAction === 1);
   }, []);
   useTVEventHandler(stable as any);

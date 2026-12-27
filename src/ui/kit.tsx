@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
 import { Text } from './Text';
 import build from '../build.json';
 import { getState } from '../lib/store';
@@ -137,7 +137,8 @@ export function Pic({ uri, style, name, fit = 'cover' }: { uri?: string; style: 
       </View>
     );
   }
-  return <Image source={{ uri }} onError={() => setBad(uri)} resizeMode={fit} style={style} />;
+  // resize: velika slika se odmah učita u veličini u kojoj se prikazuje, pa listanje ne zapinje
+  return <Image source={{ uri }} onError={() => setBad(uri)} resizeMode={fit} resizeMethod="resize" fadeDuration={fit === 'contain' ? 0 : 180} style={style} />;
 }
 
 export function Poster({ name, uri, onPress, onLongPress, onFocus, onBlur, autoFocus, width = getState().settings.posterSize, wide, progress, badge }: {
@@ -160,6 +161,13 @@ export function Poster({ name, uri, onPress, onLongPress, onFocus, onBlur, autoF
   );
 }
 
+/** Blago pojavljivanje sadržaja; vrti ga grafika TV-a, pa teče i dok se ostatak slaže */
+export function FadeIn({ children, style, ms = 200 }: { children: React.ReactNode; style?: any; ms?: number }) {
+  const [o] = useState(() => new Animated.Value(0));
+  useEffect(() => { Animated.timing(o, { toValue: 1, duration: ms, useNativeDriver: isNative }).start(); }, []);
+  return <Animated.View style={[{ flex: 1 }, style, { opacity: o }]}>{children}</Animated.View>;
+}
+
 export function HRow<T>({ title, data, render, keyOf, onEnd, itemWidth, pad = 24 }: {
   title: string; data: T[]; render: (item: T, i: number) => React.ReactElement; keyOf: (t: T) => string; onEnd?: () => void; itemWidth: number; pad?: number;
 }) {
@@ -174,7 +182,8 @@ export function HRow<T>({ title, data, render, keyOf, onEnd, itemWidth, pad = 24
           renderItem={({ item, index }) => render(item, index)}
           getItemLayout={(_, i) => ({ length: itemWidth, offset: pad + itemWidth * i, index: i })}
           initialNumToRender={9}
-          windowSize={5}
+          maxToRenderPerBatch={4}
+          windowSize={3}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: pad }}
           onEndReached={onEnd}

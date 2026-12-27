@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
 import type { Subtitle } from '../lib/addons';
 import { getProgress, getState, saveProgress, useStore } from '../lib/store';
@@ -14,6 +14,7 @@ import { useSession } from '../lib/session';
 import { useNav, type PlayRequest } from '../ui/nav';
 import { commonOptions, KeepAwake, PlayError, setSetting, SidePanel, StatsBox, Surface, useMatchRate, usePlayback } from '../ui/playback';
 import { C, clock } from '../ui/theme';
+import { ExternalPanel } from '../ui/External';
 import { Trailer } from '../ui/Trailer';
 
 export function PlayerScreen({ req }: { req: PlayRequest }) {
@@ -30,7 +31,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
   };
   const [paused, setPaused] = useState(false);
   const [bar, setBar] = useState(true);
-  const [panel, setPanel] = useState<'subs' | 'more' | 'sleep' | null>(null);
+  const [panel, setPanel] = useState<'subs' | 'more' | 'sleep' | 'ext' | null>(null);
   const [fit, setFit] = useState<Fit>('contain');
   const [t, setT] = useState({ pos: start, dur: req.archive?.dur ?? 0 });
   const sleep = useSession((x) => x.sleep);
@@ -44,6 +45,8 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
   useMatchRate(pb, rate !== 'off' && !pb.src?.ytId, req.progressKey);
   useEffect(() => () => Power?.resetRate(), []);
   const [stay, setStay] = useState(false);
+  const [lent, setLent] = useState(false); // video je predan vanjskom playeru, naš pušta vezu
+  useEffect(() => { const a = AppState.addEventListener('change', (x) => { if (x === 'active') setLent(false); }); return () => a.remove(); }, []);
   const [target, setTarget] = useState<number | null>(null);
   const seekTimer = useRef<any>(undefined);
   const lastSave = useRef(0);
@@ -117,6 +120,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
   });
   useBack(() => { if (offer) { setStay(true); return true; } if (barVisible && !paused && !pb.error && isTV) { setBar(false); return true; } nav.back(); return true; }, !panel);
 
+  const external = Power && !req.local && !pb.src?.ytId ? () => setPanel('ext') : undefined;
   const shown = target ?? t.pos;
   const text = cues.length ? cueAt(cues, t.pos - delay) : '';
 
@@ -129,13 +133,13 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <KeepAwake />
       {pb.src?.ytId && !isTV ? <Trailer id={pb.src.ytId} muted={false} interactive style={StyleSheet.absoluteFill} /> : null}
-      <Surface pb={pb} engineRef={engine} paused={paused || asleep} fit={fit} startAt={!loadAt && start > 30 ? start : 0}
+      {lent ? null : <Surface pb={pb} engineRef={engine} paused={paused || asleep} fit={fit} startAt={!loadAt && start > 30 ? start : 0}
         onDuration={(d) => setT((x) => ({ ...x, dur: req.archive?.dur ?? (d || x.dur) }))}
         onTime={(p, d) => {
           if (target === null) setT({ pos: base + p, dur: req.archive?.dur ?? (d || cur.current.dur) });
           if (Date.now() - lastSave.current > 15000) { lastSave.current = Date.now(); store(); }
         }}
-        onEnd={() => { store(); if (endsWithVideo()) { goToSleep(); nav.back(); } else if (req.next && !stay) req.next.go(); else nav.back(); }} />
+        onEnd={() => { store(); if (endsWithVideo()) { goToSleep(); nav.back(); } else if (req.next && !stay) req.next.go(); else nav.back(); }} />}
 
       {text ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: 40, right: 40, bottom: barVisible ? 122 : 30, alignItems: 'center' }}>
@@ -146,7 +150,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
       {!pb.src?.ytId && !barVisible && !pb.error && !offer ? <Press autoFocus label="Prikaži kontrole" style={StyleSheet.absoluteFill as any} onPress={wake} /> : null}
       {!isTV && !pb.src?.ytId && barVisible && !pb.error ? <Press label="Sakrij kontrole" style={StyleSheet.absoluteFill as any} onPress={() => setBar(false)} /> : null}
       {pb.buffering && !pb.error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator size="large" color={C.ember} /></View> : null}
-      {pb.error ? <PlayError pb={pb} onBack={nav.back} /> : null}
+      {pb.error && panel !== 'ext' ? <PlayError pb={pb} onBack={nav.back} onExternal={external} /> : null}
 
       <StatsBox pb={pb} />
       {offer ? (
@@ -183,6 +187,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
               <Button icon={loadAt ? 'fast-forward' : 'forward-10'} title={loadAt ? '1 min' : ''} onPress={() => seekBy(10)} />
               <Button icon="subtitles" title="Titlovi" active={!!sub} onPress={() => setPanel('subs')} />
               <Button icon="tune" title="Zvuk i slika" onPress={() => setPanel('more')} />
+              {external ? <Button icon="open-in-new" title="Vanjski player" onPress={external} /> : null}
               <Button icon="bedtime" title="" active={!!sleep} onPress={() => setPanel('sleep')} />
               {start > 30 ? <Button icon="skip-previous" title="Od početka" onPress={() => { jump(0); wake(); }} /> : null}
               {req.next ? <Button icon="skip-next" title="Sljedeća" onPress={() => { store(); req.next!.go(); }} /> : null}
@@ -191,6 +196,7 @@ export function PlayerScreen({ req }: { req: PlayRequest }) {
         </>
       ) : null}
 
+      {panel === 'ext' ? <ExternalPanel title={[req.title, req.subtitle].filter(Boolean).join('  ')} pos={loadAt ? 0 : t.pos} load={async () => (loadAt ? loadAt(Math.floor(cur.current.pos / 60) * 60) : req.load())} onLeave={() => { store(); setPaused(true); setLent(true); }} onClose={() => setPanel(null)} /> : null}
       {panel === 'more' ? <SidePanel title="Zvuk i slika" onClose={() => setPanel(null)} groups={commonOptions(pb, fit, setFit, delayMs, Power ? setDelayMs : undefined)} /> : null}
       {panel === 'sleep' ? <SidePanel title="Sleep timer" onClose={() => setPanel(null)} groups={sleepGroups(sleep, { label: 'Na kraju videa', value: { end: true } })} /> : null}
       {panel === 'subs' ? (

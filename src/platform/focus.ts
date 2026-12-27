@@ -37,6 +37,25 @@ export function useLayerFocus(on: boolean): FocusMemory {
   }, [on]);
   return mem;
 }
+/** Kartica koja ostaje složena: pri povratku na nju fokus uđe na mjesto gdje je bio, a ekran oko nje i dalje zna zadnji fokus */
+export function useTabFocus(on: boolean): FocusMemory {
+  const outer = useContext(FocusMemoryCtx);
+  const own = useRef<FocusMemory>({ last: null, preferred: null }).current;
+  const mem = useRef<FocusMemory>({
+    get last() { return own.last; }, set last(v) { own.last = v; outer.last = v; },
+    get preferred() { return own.preferred; }, set preferred(v) { own.preferred = v; outer.preferred = v; },
+  }).current;
+  const was = useRef(on);
+  useEffect(() => {
+    const back = on && !was.current;
+    was.current = on;
+    if (!back) return;
+    outer.preferred = own.preferred;
+    const t = setTimeout(() => { if (!focusView(own.last)) focusView(own.preferred); }, 80);
+    return () => clearTimeout(t);
+  }, [on]);
+  return mem;
+}
 export const useFocusMemory = () => useContext(FocusMemoryCtx);
 
 /**

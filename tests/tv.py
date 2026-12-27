@@ -100,7 +100,7 @@ try:
     key('DPAD_DOWN'); time.sleep(5); check('puni ekran: dolje vraća kanal', on_screen() == x, on_screen())
     key('DPAD_RIGHT'); time.sleep(5); check('desno: zadnje gledani kanal', on_screen() == y, on_screen()); key('DPAD_RIGHT'); time.sleep(5); check('desno još jednom: natrag', on_screen() == x, on_screen())
     key('DPAD_CENTER'); check('izbornik kanala', focus() == 'Kanali', focus()); shot('izbornik')
-    check('izbornik: do Zvuk i slika', go('DPAD_RIGHT', 'Zvuk i slika', 9), focus()); key('DPAD_CENTER'); time.sleep(1); shot('zvuk')
+    check('izbornik: do Zvuk i slika', go('DPAD_RIGHT', 'Zvuk i slika', 14), focus()); key('DPAD_CENTER'); time.sleep(1); shot('zvuk')
     check('player VLC', go('DPAD_DOWN', 'VLC', 9), focus()); key('DPAD_CENTER'); time.sleep(8); key('BACK'); time.sleep(2); shot('vlc'); check('VLC ne ruši', alive())
     e = mock_says('player'); check('VLC je na ovom kanalu', e == '3 vlc', e)
     key('DPAD_UP'); time.sleep(4); e = mock_says('player'); check('susjedni kanal ostaje na ExoPlayeru', e == '2 exo', e)
@@ -141,19 +141,29 @@ try:
     if os.environ.get('SAMO') == 'ikona': raise SystemExit(1 if fails else 0)
     full()
     while mock_says('zadnji') != '3': key('DPAD_DOWN', wait=4)
+    # vanjski player: popis i otvaranje
+    print('playeri na emulatoru:', sh("cmd package query-activities --brief -a android.intent.action.VIEW -d http://tv/a.mp4 -t 'video/*' | tail -4"))
+    key('DPAD_CENTER', wait=2); check('izbornik: do Vanjski player', go('DPAD_RIGHT', 'Vanjski player', 14), focus()); key('DPAD_CENTER', wait=2); shot('vanjski'); check('vanjski ne ruši', alive()); key('BACK', wait=2)
+    # raspored i podsjetnik, preko alarma u drugoj aplikaciji
+    key('BACK', wait=4); key('DPAD_RIGHT', wait=3); shot('raspored'); check('desno otvara raspored', focus() == 'Danas', focus())
+    key('DPAD_RIGHT'); key('DPAD_DOWN'); key('DPAD_CENTER', wait=2); check('podsjeti me', focus() == 'Podsjeti me', focus()); key('DPAD_DOWN'); key('DPAD_CENTER', wait=2); shot('podsjetnik')
+    al = sh(f'dumpsys alarm | grep -A3 {PKG} | head -8'); check('alarm je postavljen', PKG in al, al[:300])
+    key('BACK', wait=3); check('natrag iz rasporeda', focus() == ch, focus())
+    full()
     # pauza uživo
     n0 = int(mock_says('spojeva')); key('DPAD_CENTER'); check('izbornik: do Pauza', go('DPAD_RIGHT', 'Pauza', 3), focus()); key('DPAD_CENTER'); time.sleep(12); shot('pauza')
     n1 = int(mock_says('spojeva')); check('pauza sprema prijenos', n1 == n0 + 1, f'{n0} -> {n1}')
     key('DPAD_CENTER'); time.sleep(6); shot('nastavak'); key('DPAD_CENTER'); time.sleep(1); shot('nastavak_izbornik'); check('nastavak s diska', int(mock_says('spojeva')) == n1 and alive(), mock_says('spojeva'))
     check('izbornik: do Uživo', go('DPAD_RIGHT', 'Uživo', 5), focus()); key('DPAD_CENTER'); time.sleep(6); check('opet uživo', int(mock_says('spojeva')) == n1 + 1, mock_says('spojeva')); shot('uzivo')
     # podaci o slici i pomak zvuka
-    key('DPAD_CENTER'); go('DPAD_RIGHT', 'Zvuk i slika', 9); key('DPAD_CENTER'); time.sleep(1); check('do Zvuk kasnije', go('DPAD_DOWN', 'Zvuk kasnije', 16), focus()); key('DPAD_CENTER', 'DPAD_CENTER')
+    key('DPAD_CENTER'); go('DPAD_RIGHT', 'Zvuk i slika', 14); key('DPAD_CENTER'); time.sleep(1); check('do Zvuk kasnije', go('DPAD_DOWN', 'Zvuk kasnije', 16), focus()); key('DPAD_CENTER', 'DPAD_CENTER')
     check('do Rezolucija', go('DPAD_DOWN', 'Rezolucija i brzina veze', 8), focus()); key('DPAD_CENTER'); time.sleep(1); shot('panel'); key('BACK'); time.sleep(9); shot('podaci_vlc')
     key('DPAD_UP'); time.sleep(10); shot('podaci_exo'); key('DPAD_DOWN'); time.sleep(4)
     # kanal 4 se smrzne nakon par sekundi
     key('DPAD_DOWN'); time.sleep(5); n0 = int(mock_says('spojeva')); time.sleep(24); n1 = int(mock_says('spojeva')); check('smrznut kanal se sam obnovi', n1 > n0 and on_screen() == '4', f'{n0} -> {n1}'); shot('obnovljen'); time.sleep(12); check('nakon obnove miruje', int(mock_says('spojeva')) == n1, mock_says('spojeva'))
     key('DPAD_UP'); time.sleep(5)
     key('BACK'); time.sleep(3); check('iz punog ekrana u vodič', focus() == ch, focus())
+    print('gfx:', ' | '.join(x.strip() for x in sh(f'dumpsys gfxinfo {PKG}').splitlines() if re.search('Total frames|Janky|percentile', x))[:400])
     # filmovi iz dodataka
     go('DPAD_LEFT', 'TV|Videoteka|Filmovi|Traži|Postavke', 5); check('izbornik iz vodiča', focus() in ('TV', 'Videoteka', 'Filmovi', 'Traži', 'Postavke'), focus())
     go('DPAD_DOWN', 'Filmovi') or go('DPAD_UP', 'Filmovi'); key('DPAD_CENTER'); time.sleep(4)

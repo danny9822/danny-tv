@@ -21,6 +21,7 @@ class TvPowerModule : Module() {
   private var shift: Timeshift? = null
 
   companion object {
+    @Volatile var foreground = false
     private var instance: WeakReference<TvPowerModule>? = null
 
     fun emitLongBack(): Boolean {
@@ -83,7 +84,11 @@ class TvPowerModule : Module() {
 
     OnCreate {
       instance = WeakReference(this@TvPowerModule)
+      foreground = true
     }
+
+    OnActivityEntersForeground { foreground = true }
+    OnActivityEntersBackground { foreground = false }
 
     Function("status") {
       mapOf(
@@ -167,6 +172,16 @@ class TvPowerModule : Module() {
       mapOf("free" to dir.usableSpace.toDouble(), "items" to list)
     }
 
+    Function("players") { Players.list(context) }
+
+    Function("openPlayer") { id: String, url: String, title: String, headers: Map<String, String>, position: Double ->
+      Players.open(appContext.currentActivity, id, url, title, headers, position.toLong())
+    }
+
+    Function("setAlarm") { at: Double, open: Boolean, text: String ->
+      Alarm.set(context, at.toLong(), open, text)
+    }
+
     /** ms; pozitivno znači kasniji zvuk. Čitaju je oba playera. */
     Function("setAudioDelay") { ms: Int ->
       System.setProperty("dannytv.audioDelay", ms.toString())
@@ -243,6 +258,7 @@ class TvPowerModule : Module() {
     }
 
     OnDestroy {
+      foreground = false
       remote?.stop()
       shift?.stop()
     }

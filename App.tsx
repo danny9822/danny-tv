@@ -2,9 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { ActivityIndicator, Animated, AppState, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from './src/ui/Text';
 import { Power } from './src/platform/power';
-import { lock, setAsleep, session, useSession } from './src/lib/session';
-import { getState, hydrate, save, useStore } from './src/lib/store';
-import { FocusMemoryCtx, useLayerFocus, useReturnFocus } from './src/platform/focus';
+import { allowedChannels } from './src/lib/visibility';
+import { providerFor } from './src/ui/hooks';
+import { ReminderWatch } from './src/ui/ReminderWatch';
+import { ScheduleScreen } from './src/screens/Schedule';
+import { isUnlocked, lock, setAsleep, session, useSession } from './src/lib/session';
+import { getState, hydrate, isListLocked, save, setState, useStore, type Reminder } from './src/lib/store';
+import { FocusMemoryCtx, useLayerFocus, useReturnFocus, useTabFocus } from './src/platform/focus';
 import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
@@ -21,7 +25,7 @@ import { SearchScreen } from './src/screens/Search';
 import { AddAddonScreen, AddListScreen, EpgPickScreen, GroupsScreen, SettingsScreen } from './src/screens/Settings';
 import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
-import { Button, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
+import { Button, FadeIn, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
 import { PinGate } from './src/ui/lock';
 import { TERMS } from './src/lib/legal';
 import { TermsScreen } from './src/screens/Terms';
@@ -38,6 +42,9 @@ const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'settings', icon: 'settings' },
 ];
 
+/** Ove kartice ostaju složene u pozadini, pa se povratak na njih vidi odmah */
+const KEEP: Tab[] = ['tv', 'vod', 'discover'];
+
 const onAir = (r: Route) => { if (r.name === 'live') putOnAir({ ch: r.channels[r.index], provider: r.provider, listId: r.listId }); };
 
 export default function App() {
@@ -49,6 +56,8 @@ export default function App() {
   const look = [st.accent, st.theme, st.textScale, st.rowSize, st.posterSize].join();
   useMemo(() => { applyTheme(st); refreshKit(); }, [look]);
   const [tab, setTab] = useState<Tab>('tv');
+  const seen = useRef(new Set<Tab>()).current;
+  seen.add(tab);
   const [stack, setStack] = useState<{ key: number; r: Route }[]>([]);
   const { phone } = useLayout();
   useEffect(() => {
@@ -75,6 +84,24 @@ export default function App() {
     back,
     goTab: setTab,
   }), []);
+  // Podsjetnik: prebaci na kanal s bilo kojeg ekrana, uz ista skrivanja i zaključavanja kao u vodiču
+  const openChannel = useCallback(async (r: Reminder) => {
+    const cfg = getState().lists.find((l) => l.id === r.listId);
+    if (!cfg) return;
+    setTab('tv');
+    setStack([]);
+    if (getState().activeList !== cfg.id) setState({ activeList: cfg.id });
+    if (isListLocked(cfg.id)) return;
+    try {
+      const p = providerFor(cfg);
+      await p.connect();
+      const [cats, all] = await Promise.all([p.liveCategories(), p.channels()]);
+      const st = getState();
+      const ok = allowedChannels(all, cats, st.listPrefs[cfg.id], { on: !!st.pin && !isUnlocked(), adult: st.settings.lockAdult });
+      const index = ok.findIndex((c) => c.id === r.chId);
+      if (index >= 0) nav.push({ name: 'live', channels: ok, index, provider: p, listId: cfg.id });
+    } catch { /* lista nije dostupna: ostaje otvoren vodič */ }
+  }, []);
   const [exit, setExit] = useState(false);
   const onBack = useRef(() => undefined as void);
   onBack.current = () => {
@@ -116,12 +143,19 @@ export default function App() {
         <Layer clear under on={home && !asleep}>
           <View style={{ flex: 1, flexDirection: phone ? 'column-reverse' : 'row', paddingTop: phone ? (Platform.OS === 'ios' ? 50 : 24) : 0 }}>
             <Menu tab={tab} onTab={setTab} phone={phone} />
-            <View key={tab} style={{ flex: 1 }}><PinGate on={st.lockedTabs.includes(tab)} title={`${TAB_NAMES[tab]}: zaključano`}><TabView tab={tab} active={home && !asleep} /></PinGate></View>
+            <View style={{ flex: 1 }}>
+              {TABS.filter((t) => t.id === tab || (KEEP.includes(t.id) && seen.has(t.id))).map(({ id: t }) => (
+                <TabBox key={t} on={t === tab} live={home && !asleep}>
+                  <FadeIn><PinGate on={st.lockedTabs.includes(t)} title={`${TAB_NAMES[t]}: zaključano`}><TabView tab={t} active={home && !asleep && t === tab} shown={t === tab} /></PinGate></FadeIn>
+                </TabBox>
+              ))}
+            </View>
           </View>
         </Layer>
         {home && !asleep ? <UpdateCard /> : null}
-        {stack.map((s, i) => <Layer key={s.key} clear={s.r.name === 'live'} on={i === top && !asleep}><Screen r={s.r} active={i === top && !asleep} /></Layer>)}
+        {stack.map((s, i) => <Layer key={s.key} clear={s.r.name === 'live'} on={i === top && !asleep}>{s.r.name === 'live' || s.r.name === 'play' ? <Screen r={s.r} active={i === top && !asleep} /> : <FadeIn><Screen r={s.r} active={i === top && !asleep} /></FadeIn>}</Layer>)}
         {exit ? <ExitAsk onStay={() => setExit(false)} /> : null}
+        <ReminderWatch onSwitch={openChannel} />
         {asleep ? <Asleep /> : <SleepWatch />}
       </View>
       </StageProvider>
@@ -175,9 +209,13 @@ function Layer({ on, clear, under, children }: { on: boolean; clear?: boolean; u
   );
 }
 
-function TabView({ tab, active }: { tab: Tab; active: boolean }) {
+function TabBox({ on, live, children }: { on: boolean; live: boolean; children: React.ReactNode }) {
+  const mem = useTabFocus(on);
+  return <FocusMemoryCtx.Provider value={mem}><FocusLayer on={on && live} style={[{ flex: 1 }, !on && { display: 'none' }]}>{children}</FocusLayer></FocusMemoryCtx.Provider>;
+}
+function TabView({ tab, active, shown }: { tab: Tab; active: boolean; shown: boolean }) {
   switch (tab) {
-    case 'tv': return <GuideScreen active={active} />;
+    case 'tv': return <GuideScreen active={active} shown={shown} />;
     case 'vod': return <VodTab />;
     case 'discover': return <DiscoverScreen active={active} />;
     case 'search': return <SearchScreen />;
@@ -189,6 +227,7 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
     case 'play': return <PlayerScreen req={r.req} />;
     case 'live': return <LiveScreen {...r} active={active} />;
     case 'catchup': return <CatchupScreen {...r} />;
+    case 'schedule': return <ScheduleScreen {...r} />;
     case 'multi': return <MultiScreen {...r} active={active} />;
     case 'debrid': return <DebridScreen />;
     case 'remote': return <RemoteScreen />;
