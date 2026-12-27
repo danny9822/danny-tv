@@ -9,7 +9,7 @@ import expo.modules.core.interfaces.ReactActivityHandler
 class TvPowerPackage : Package {
   override fun createReactActivityHandlers(activityContext: Context?): List<ReactActivityHandler> =
     listOf(object : ReactActivityHandler {
-      override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean =
+      override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean =
         keyCode == KeyEvent.KEYCODE_BACK && TvPowerModule.emitLongBack()
     })
 }
