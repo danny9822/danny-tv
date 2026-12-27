@@ -1,12 +1,13 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Image, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
 import { Text } from './Text';
 import build from '../build.json';
 import { getState } from '../lib/store';
 import { REMOTE_FOCUS } from '../platform/focusEvents';
-import { anywhere, useFocusEvents, useFocusMemory } from '../platform/focus';
+import { anywhere, focusView, useFocusEvents, useFocusMemory } from '../platform/focus';
 import { FocusGroup, isTV } from '../platform/tv';
+import { useBack } from './back';
 import { C } from './theme';
 
 export type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
@@ -91,7 +92,51 @@ export function Button({ title, icon, onPress, onLongPress, onFocus, autoFocus, 
   );
 }
 
-export function Field({ label, hint, ...p }: TextInputProps & { label: string; hint?: string }) {
+type FieldProps = TextInputProps & { label: string; hint?: string; open?: boolean };
+/**
+ * Android TV na polje za unos strelicama uopće ne dođe (React Native fokus prima samo iz koda), pa je na TV-u polje
+ * obični gumb: OK otvori unos s tipkovnicom, a zatvaranje tipkovnice vrati fokus na gumb.
+ */
+function TvField({ label, hint, open, ...p }: FieldProps) {
+  const [on, setOn] = useState(false);
+  const live = useRef(false);
+  const btn = useRef<any>(null);
+  const hold = useCallback((el: any) => { btn.current = el; }, []);
+  const input = useRef<TextInput>(null);
+  const start = () => { live.current = true; setOn(true); };
+  const close = useCallback(() => {
+    if (!live.current) return;
+    live.current = false;
+    focusView(btn);
+    setTimeout(() => { if (!live.current) setOn(false); }, 250);
+  }, []);
+  useEffect(() => { if (!open) return; const t = setTimeout(start, 350); return () => clearTimeout(t); }, []);
+  useEffect(() => {
+    if (!on) return;
+    const t = setTimeout(() => input.current?.focus(), 80);
+    const sub = Keyboard.addListener('keyboardDidHide', close);
+    return () => { clearTimeout(t); sub.remove(); };
+  }, [on]);
+  useBack(() => { if (!live.current) return false; close(); return true; }, on);
+  const text = p.secureTextEntry ? '•'.repeat(p.value?.length ?? 0) : p.value;
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ color: C.dim, fontSize: 12, marginBottom: 4 }}>{label}</Text>
+      <View>
+        <Press viewRef={hold} label={label} onPress={start} style={(f) => [s.input, { justifyContent: 'center' }, f && { borderColor: C.focus, backgroundColor: C.raised }]}>
+          <Text numberOfLines={1} style={{ color: text ? C.text : C.faint, fontSize: 15 }}>{text || p.placeholder || 'Pritisni OK za unos'}</Text>
+        </Press>
+        {on ? <TextInput ref={input} {...p} accessibilityLabel={label} placeholderTextColor={C.faint} autoCapitalize="none" autoCorrect={false} spellCheck={false} blurOnSubmit={false}
+          onSubmitEditing={(e) => { p.onSubmitEditing?.(e); close(); }}
+          onBlur={() => { live.current = false; setOn(false); }}
+          style={[s.input, StyleSheet.absoluteFill, { borderColor: C.focus, backgroundColor: C.raised }]} /> : null}
+      </View>
+      {hint ? <Text style={{ color: C.faint, fontSize: 11, marginTop: 3 }}>{hint}</Text> : null}
+    </View>
+  );
+}
+export const Field = (p: FieldProps) => (REMOTE_FOCUS ? <TvField {...p} /> : <PlainField {...p} />);
+function PlainField({ label, hint, open, ...p }: FieldProps) {
   const [f, setF] = useState(false);
   const showRow = useContext(RowCtx);
   return (
@@ -99,6 +144,7 @@ export function Field({ label, hint, ...p }: TextInputProps & { label: string; h
       <Text style={{ color: C.dim, fontSize: 12, marginBottom: 4 }}>{label}</Text>
       <TextInput
         {...p}
+        autoFocus={open || p.autoFocus}
         accessibilityLabel={label}
         placeholderTextColor={C.faint}
         autoCapitalize="none"

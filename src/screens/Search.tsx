@@ -49,7 +49,7 @@ export function SearchScreen() {
   const none = q.trim().length >= 2 && !left && !r.ch?.length && !r.movies?.length && !r.series?.length && !r.addons?.length;
   return (
     <RowScroll contentContainerStyle={{ paddingTop: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      <RowBox top style={{ paddingHorizontal: 24, maxWidth: 520 }}><Field label="Traži kanale, filmove i serije" value={q} onChangeText={setQ} returnKeyType="search" /></RowBox>
+      <RowBox top style={{ paddingHorizontal: 24, maxWidth: 520 }}><Field label="Traži kanale, filmove i serije" value={q} onChangeText={setQ} returnKeyType="search" open /></RowBox>
       {left ? <View style={{ height: 50 }}><Loading /></View> : null}
       {none ? <Text style={{ color: C.dim, marginLeft: 24 }}>Nema rezultata za „{q.trim()}”.</Text> : null}
       {r.ch?.length ? <RowBox><HRow title="Kanali" data={r.ch} keyOf={(c) => c.id} itemWidth={134} render={(c, i) => (

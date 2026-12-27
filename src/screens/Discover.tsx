@@ -47,8 +47,8 @@ export function DiscoverScreen({ active }: { active: boolean }) {
   return (
     <View style={{ flex: 1 }}>
       <Hero box={box} active={active} height={heroH} />
-      <FlatList {...listProps} data={all} extraData={[cont, library]} keyExtractor={(r) => r.key} initialNumToRender={4} windowSize={7} removeClippedSubviews={false} showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 60 }}
+      <FlatList {...listProps} style={phone ? undefined : { flexGrow: 0, flexShrink: 0, height: height - heroH }} data={all} extraData={[cont, library]} keyExtractor={(r) => r.key} initialNumToRender={4} windowSize={7} removeClippedSubviews={false} showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: phone ? 60 : heroH }} // i zadnji red mora moći doći na vrh popisa
         renderItem={({ item, index }) => {
           if (item.key === '*cont') {
             return <HRow title="Nastavi gledati (drži OK za brisanje)" data={cont} keyOf={(p) => p.key} itemWidth={pw} render={(p) => {

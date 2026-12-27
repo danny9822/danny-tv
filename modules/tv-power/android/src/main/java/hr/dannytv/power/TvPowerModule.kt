@@ -177,6 +177,10 @@ class TvPowerModule : Module() {
     AsyncFunction("focusTag") { tag: Int ->
       val activity = appContext.currentActivity
       val v = activity?.findViewById<android.view.View>(tag)
+      // fokus odlazi s polja za unos: tipkovnica se ne zatvori sama
+      if (activity != null && v != null && v !is android.widget.EditText && activity.currentFocus is android.widget.EditText) {
+        (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.hideSoftInputFromWindow(v.windowToken, 0)
+      }
       if (activity == null || v == null) "nema"
       else if (activity.currentFocus === v) "tu"
       else if (v.isFocused) { v.parent?.requestChildFocus(v, v); if (activity.currentFocus === v) "popravljen" else "blokiran" }
