@@ -143,6 +143,7 @@ function Lists() {
       {lists.map((l) => (
         <Item key={l.id} title={l.name} note={KIND[l.kind]}>
           <Button small icon={l.id === active ? 'check' : undefined} title={l.id === active ? 'U upotrebi' : 'Koristi'} active={l.id === active} onPress={() => setState({ activeList: l.id })} />
+          <Button small icon="info-outline" title="Detalji" onPress={() => nav.push({ name: 'account', listId: l.id })} />
           <Button small icon="playlist-add-check" title="Grupe" onPress={() => nav.push({ name: 'groups', listId: l.id })} />
           <Button small icon="edit" title="Uredi" onPress={() => nav.push({ name: 'addList', edit: l })} />
           <Button small icon="refresh" title="Osvježi" onPress={() => { dropProvider(l.id); clearEpg(); setState((s) => ({ lists: s.lists.map((x) => (x.id === l.id ? { ...x } : x)) })); }} />
@@ -494,6 +495,7 @@ export function AddListScreen({ edit }: { edit?: ListConfig }) {
       {kind !== 'm3u' ? <><Field label={kind === 'stalker' ? 'Korisničko ime (samo ako portal traži)' : 'Korisničko ime'} {...f('username')} /><Field label="Lozinka" secureTextEntry {...f('password')} /></> : null}
       {kind === 'stalker' ? <><Field label="Serijski broj (po želji)" {...f('serial')} /><Field label="Device ID (po želji)" {...f('deviceId')} /></> : null}
       <Field label="Vlastiti EPG link (po želji)" hint="XMLTV, može i .gz. Ako ostaviš prazno, uzima se EPG iz liste." {...f('epgUrl')} />
+      {kind === 'xtream' ? <Field label="Naziv playera, User-Agent (po želji)" hint="Ostavi prazno osim ako pružatelj traži određeni naziv" {...f('agent')} /> : null}
       <ErrorText>{st.err}</ErrorText>
       <View style={{ flexDirection: 'row', gap: 10 }}><Button primary icon="login" title={st.busy ? 'Spajam…' : edit ? 'Spremi' : 'Prijavi se'} disabled={st.busy} onPress={save} /><Button title="Odustani" onPress={nav.back} /></View>
     </ScrollView>

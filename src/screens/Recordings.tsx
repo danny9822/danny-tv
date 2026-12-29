@@ -39,7 +39,7 @@ export function RecordPanel({ ch, cur, provider, listId, now, onClose }: { ch: C
   const go = async (endAt: number) => {
     setMsg('Pokrećem…');
     try {
-      const src = await provider.playChannel(ch);
+      const src = await provider.playChannel(ch, true);
       const title = cur && endAt <= cur.stop + 10 * 60e3 && cur.title ? cur.title : `${ch.name} ${time(Date.now())}`;
       const meta = { title, name: ch.name, channel: `${listId}:${ch.id}`, start: Date.now(), endAt, guarded: !!getState().pin && !access.on };
       Power?.startRecording(Date.now().toString(36), src.url, src.headers ?? {}, JSON.stringify(meta), endAt);

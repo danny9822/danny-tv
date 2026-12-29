@@ -18,12 +18,13 @@ export function b64(s: string): string {
 
 export class XtreamProvider implements TvProvider {
   private base: string;
-  private headers = { 'User-Agent': PLAYER_UA };
+  private headers: { 'User-Agent': string };
   private live?: Promise<Channel[]>;
   private all: { vod?: Promise<VodItem[]>; series?: Promise<VodItem[]> } = {};
   private cats = new Map<string, Promise<VodItem[]>>();
 
   constructor(private cfg: ListConfig) {
+    this.headers = { 'User-Agent': cfg.agent || PLAYER_UA };
     this.base = normalizeBase(cfg.url).replace(/\/(player_api|get|xmltv)\.php.*$/i, '').replace(/\/c$/, '');
   }
 
@@ -55,7 +56,8 @@ export class XtreamProvider implements TvProvider {
     const u = r?.user_info;
     if (!u || String(u.auth) === '0') throw new Error('Prijava nije uspjela. Provjeri korisničko ime i lozinku.');
     if (u.status && !['Active', 'Trial'].includes(u.status)) throw new Error(`Račun nije aktivan (${u.status}).`);
-    return { status: u.status ?? 'Active', expires: Number(u.exp_date) * 1000 || undefined, maxConnections: str(u.max_connections) };
+    return { status: u.status ?? 'Active', expires: Number(u.exp_date) * 1000 || undefined, maxConnections: str(u.max_connections), activeConnections: str(u.active_cons),
+      created: Number(u.created_at) * 1000 || undefined, trial: String(u.is_trial) === '1', formats: arr(u.allowed_output_formats).map(String), timezone: str(r.server_info?.timezone) };
   }
 
   private async categories(action: string): Promise<Category[]> {
@@ -180,7 +182,7 @@ export class XtreamProvider implements TvProvider {
   private url(kind: string, id: string, ext: string): Playable {
     return { url: `${this.base}/${kind}/${this.user}/${this.pass}/${id}.${ext}`, headers: this.headers };
   }
-  playChannel = async (c: Channel) => this.url('live', c.ref, 'ts');
+  playChannel = async (c: Channel, raw?: boolean) => this.url('live', c.ref, raw ? 'ts' : this.cfg.format ?? 'ts');
   playVod = async (v: VodItem) => this.url('movie', v.ref, v.ext ?? 'mp4');
   playEpisode = async (_: VodItem, e: Episode) => this.url('series', e.ref, e.ext ?? 'mp4');
 }

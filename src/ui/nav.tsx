@@ -30,6 +30,7 @@ export type Route =
   | { name: 'remote' }
   | { name: 'debrid' }
   | { name: 'addList'; edit?: ListConfig }
+  | { name: 'account'; listId: string }
   | { name: 'groups'; listId: string; fresh?: boolean }
   | { name: 'epgPick'; ch: Channel; listId: string; provider: TvProvider }
   | { name: 'addAddon' };

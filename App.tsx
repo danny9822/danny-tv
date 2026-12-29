@@ -1,3 +1,4 @@
+import { AccountScreen } from './src/screens/Account';
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { Text } from './src/ui/Text';
@@ -235,6 +236,7 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
     case 'vod': return <VodScreen {...r} active={active} />;
     case 'meta': return <MetaScreen {...r} active={active} />;
     case 'streams': return <StreamsScreen {...r} />;
+    case 'account': return <AccountScreen listId={r.listId} />;
     case 'addList': return <AddListScreen edit={r.edit} />;
     case 'groups': return <GroupsScreen listId={r.listId} fresh={r.fresh} />;
     case 'epgPick': return <EpgPickScreen ch={r.ch} listId={r.listId} provider={r.provider} />;

@@ -84,7 +84,7 @@ export function StageProvider({ where, children }: { where: 'live' | 'home' | 'o
       // mali razmak da pružatelj stigne zatvoriti staru vezu; neke liste dopuštaju samo jednu
       setTimeout(async () => {
         try {
-          const live = await on.provider.playChannel(on.ch);
+          const live = await on.provider.playChannel(on.ch, true);
           if (now.current?.n !== n) return;
           const url = Power!.startShift(live.url, live.headers ?? {});
           setShift((x) => (x?.n === n ? { ...x, url } : x));

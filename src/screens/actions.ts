@@ -15,7 +15,7 @@ export async function connectList(v: Partial<ListConfig> & { kind: ListConfig['k
     id: editId ?? Date.now().toString(36), kind: v.kind, url,
     name: t(v.name) ?? url.replace(/^https?:\/\//, '').split(/[/:?]/)[0],
     username: t(v.username), password: v.password || undefined, mac: v.kind === 'stalker' ? t(v.mac) : undefined,
-    serial: t(v.serial), deviceId: t(v.deviceId), epgUrl: t(v.epgUrl),
+    serial: t(v.serial), deviceId: t(v.deviceId), epgUrl: t(v.epgUrl), format: v.format, agent: t(v.agent),
   });
   await createProvider(cfg).connect();
   dropProvider(cfg.id);

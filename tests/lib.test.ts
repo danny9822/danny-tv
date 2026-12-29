@@ -20,6 +20,12 @@ const now = Date.now();
 test('Xtream: prijava, kanali, videoteka, EPG, linkovi', async () => {
   await assert.rejects(createProvider({ id: 'x', name: '', kind: 'xtream', url: O, username: 'ana', password: 'krivo' }).connect(), /korisničko ime/);
   const p = createProvider({ id: 'x', name: '', kind: 'xtream', url: 'localhost:9912/', username: 'ana', password: 'tajna' });
+  const acc = await p.connect();
+  assert.deepEqual([acc.maxConnections, acc.activeConnections, acc.timezone, acc.trial], ['2', '1', 'Europe/Zagreb', false]);
+  const hls = createProvider({ id: 'x', name: '', kind: 'xtream', url: 'localhost:9912/', username: 'ana', password: 'tajna', format: 'm3u8', agent: 'Moj TV' });
+  const hp = await hls.playChannel((await hls.channels())[0]);
+  assert.match((await hls.playChannel((await hls.channels())[0], true)).url, /1\.ts$/);
+  assert.match(hp.url, /\/live\/ana\/tajna\/1\.m3u8$/); assert.equal(hp.headers?.['User-Agent'], 'Moj TV');
   assert.equal((await p.connect()).expires, 1900000000000);
   const ch = await p.channels();
   assert.equal(ch.length, 40);

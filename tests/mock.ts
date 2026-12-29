@@ -78,7 +78,7 @@ export function start(port: number, video?: string, ts?: string) {
     if (p === '/player_api.php') {
       if (q.get('username') !== 'ana' || q.get('password') !== 'tajna') return json({ user_info: { auth: 0 } });
       switch (q.get('action')) {
-        case null: return json({ user_info: { auth: 1, status: 'Active', exp_date: '1900000000', max_connections: '2' }, server_info: { timestamp_now: Math.floor(Date.now() / 1000), time_now: new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 19).replace('T', ' ') } });
+        case null: return json({ user_info: { auth: 1, status: 'Active', exp_date: '1900000000', max_connections: '2', active_cons: '1', created_at: '1700000000', is_trial: '0', allowed_output_formats: ['m3u8', 'ts'] }, server_info: { timezone: 'Europe/Zagreb', timestamp_now: Math.floor(Date.now() / 1000), time_now: new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 19).replace('T', ' ') } });
         case 'get_live_categories': return json([...WORLD, ...G].map((g, i) => ({ category_id: String(i < WORLD.length ? 100 + i : i - WORLD.length + 1), category_name: g })));
         case 'get_live_streams': return json(CH.map((c, i) => ({ num: i + 1, name: c, stream_id: i + 1, stream_icon: `${O}/img/l/${i}/${encodeURIComponent(c.slice(0, 7))}`, category_id: String((i % 5) + 1), tv_archive: i < 6 ? 1 : 0, tv_archive_duration: i < 6 ? '5' : 0 })).concat(WORLD.map((w, i) => ({ num: 100 + i, name: w.replace('| ', ' ') + ' 1', stream_id: 100 + i, stream_icon: `${O}/img/l/${i}/${w.slice(0, 2)}`, category_id: String(100 + i) }))));
         case 'get_vod_categories': return json([{ category_id: '1', category_name: 'Drama' }, { category_id: '2', category_name: 'Akcija' }]);

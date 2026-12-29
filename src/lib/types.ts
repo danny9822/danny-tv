@@ -11,6 +11,10 @@ export type ListConfig = {
   serial?: string;
   deviceId?: string;
   epgUrl?: string;
+  /** Xtream: oblik slike za TV kanale (bez vrijednosti = ts) */
+  format?: 'ts' | 'm3u8';
+  /** naziv kojim se player predstavlja serveru */
+  agent?: string;
 };
 
 export type Category = { id: string; name: string };
@@ -72,7 +76,7 @@ export type Playable = { url: string; headers?: Headers };
 
 export type Page<T> = { items: T[]; more: boolean };
 
-export type AccountInfo = { status: string; expires?: number; maxConnections?: string };
+export type AccountInfo = { status: string; expires?: number; maxConnections?: string; activeConnections?: string; created?: number; trial?: boolean; formats?: string[]; timezone?: string };
 
 export interface TvProvider {
   /** vlastiti XMLTV vodič, ako ga lista ima */
@@ -88,7 +92,8 @@ export interface TvProvider {
   seriesInfo(item: VodItem): Promise<SeriesInfo>;
   search(query: string): Promise<{ movies: VodItem[]; series: VodItem[] }>;
   epg(channel: Channel): Promise<Programme[]>;
-  playChannel(channel: Channel): Promise<Playable>;
+  /** raw: neprekidan tok za snimanje i pauzu uživo (HLS se ne može samo prepisati u datoteku) */
+  playChannel(channel: Channel, raw?: boolean): Promise<Playable>;
   /** raspored jednog dana za gledanje unatrag */
   epgDay(channel: Channel, from: number, to: number): Promise<Programme[]>;
   /** offset = sekunde od početka emisije */
