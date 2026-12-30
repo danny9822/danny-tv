@@ -13,7 +13,7 @@ import { Button, Empty, Icon, Loading, Pic, Press } from '../ui/kit';
 import { useNav } from '../ui/nav';
 import { ExternalPanel } from '../ui/External';
 import { SidePanel, type Option } from '../ui/playback';
-import { PREVIEW, putOnAir, start, stopOnAir, useOnAir, usePreviewSlot, useStage, wasStopped } from '../ui/stage';
+import { PREVIEW, putOnAir, start, stopOnAir, useAutoFull, useOnAir, usePreviewSlot, useStage, wasStopped } from '../ui/stage';
 import { alpha, C, time, useLayout } from '../ui/theme';
 
 
@@ -115,13 +115,20 @@ function Guide({ cfg, provider, active, shown }: { cfg: ListConfig; provider: Tv
       nav.push({ name: 'live', channels: listRef.current, index: Math.max(0, listRef.current.indexOf(c)), provider, listId: cfg.id });
     } else setPlaying(c);
   }, [phone, provider]);
+  const touch = useAutoFull(active && !menu && !ext && !phone && st.showPreview, st.autoFull, () => {
+    const c = playRef.current;
+    if (!c) return;
+    const l = listRef.current.includes(c) ? listRef.current : allowed;
+    const at = l.findIndex((x) => x.id === c.id);
+    if (at >= 0) nav.push({ name: 'live', channels: l, index: at, provider, listId: cfg.id });
+  });
   const more = useCallback((c: Channel) => setMenu(c), []);
   const rest = useRef<any>(undefined);
   useEffect(() => () => clearTimeout(rest.current), []);
   // Desno na kanalu otvara njegov raspored. Pritisak kojim se tek dolazi iz grupa na kanal se ne broji.
   const zone = useRef('');
   const skip = useRef(false);
-  const land = useCallback((c: Channel) => { if (zone.current === 'grupe') skip.current = true; zone.current = 'kanali'; setFocus(c); }, []);
+  const land = useCallback((c: Channel) => { touch(); if (zone.current === 'grupe') skip.current = true; zone.current = 'kanali'; setFocus(c); }, []);
   useRemote((k, up) => {
     if (up || !active || menu) return;
     const fresh = skip.current;
@@ -186,7 +193,7 @@ function Guide({ cfg, provider, active, shown }: { cfg: ListConfig; provider: Tv
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <FocusGroup target={sel} style={{ width: 168, paddingLeft: 8, paddingRight: 8 }}>
           <FlatList data={groups} keyExtractor={(g) => g.id} showsVerticalScrollIndicator={false} renderItem={({ item: g }) => (
-            <Press viewRef={cat === g.id ? setSel : undefined} onPress={() => { clearTimeout(rest.current); setCat(g.id); }} onFocus={() => { zone.current = 'grupe'; clearTimeout(rest.current); rest.current = setTimeout(() => setCat(g.id), 160); }} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
+            <Press viewRef={cat === g.id ? setSel : undefined} onPress={() => { clearTimeout(rest.current); setCat(g.id); }} onFocus={() => { touch(); zone.current = 'grupe'; clearTimeout(rest.current); rest.current = setTimeout(() => setCat(g.id), 160); }} label={g.name} style={(f) => ({ height: 34, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7, backgroundColor: f ? C.focus : cat === g.id ? C.raised : 'transparent' })}>
               {(f) => <Text numberOfLines={1} style={{ color: f ? C.onFocus : cat === g.id ? C.ember : C.dim, fontSize: 13, fontWeight: cat === g.id ? '700' : '500' }}>{g.locked ? '🔒 ' : ''}{g.name}</Text>}
             </Press>
           )} />

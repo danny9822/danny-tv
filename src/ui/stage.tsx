@@ -4,6 +4,7 @@ import build from '../build.json';
 import type { Channel, TvProvider } from '../lib/types';
 import type { Fit } from './engine.types';
 import { Power } from '../platform/power';
+import { remoteLock, useRemote } from '../platform/tv';
 import { setChan, useStore } from '../lib/store';
 import { Surface, useMatchRate, usePlayback, type Playback } from './playback';
 import { useLayout } from './theme';
@@ -34,6 +35,36 @@ export const useOnAir = (listId: string) => { const { on } = useS(); return on?.
 export function usePreviewSlot(shown: boolean) { useEffect(() => { if (!shown) return; set({ slot: true }); return () => set({ slot: false }); }, [shown]); }
 /** Vanjski player preuzima kanal: naš pušta vezu dok se korisnik ne vrati */
 export const lend = (away: boolean) => set({ away });
+
+/** Dok je preko vodiča otvoreno pitanje za izlaz, slika se ne smije sama povećati */
+const holds = { n: 0 };
+export function useHold() { useEffect(() => { holds.n++; return () => void holds.n--; }, []); }
+/**
+ * Slika iz malog prozora sama ide na cijeli ekran nakon secs sekundi bez pritiska tipke.
+ * Samo dok prijenos stvarno teče: bez kanala, uz učitavanje, grešku ili pauzu ne radi ništa.
+ */
+export function useAutoFull(on: boolean, secs: number, go: () => void) {
+  const { pb, view, shift } = useStage();
+  const last = useRef(0);
+  const touch = useCallback(() => { last.current = Date.now(); }, []);
+  const ready = on && secs > 0 && view === 'preview' && !!pb.src?.url && !pb.error && !pb.buffering && shift?.state !== 'hold';
+  const r = useRef({ go, info: pb.info }); r.current = { go, info: pb.info };
+  useRemote(touch);
+  useEffect(() => { touch(); }, [on, view, pb.src?.url]);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setInterval(() => {
+      const now = Date.now();
+      if (holds.n || remoteLock.on) return touch();
+      const i = r.current.info.current;
+      if (now - last.current < secs * 1000 || i.pos < 0 || now - Math.max(i.moved, i.drawn) > 3000) return;
+      touch();
+      r.current.go();
+    }, 1000);
+    return () => clearInterval(t);
+  }, [ready, secs]);
+  return touch;
+}
 
 export const PREVIEW = { top: 14, right: 14, width: 277, height: 156 };
 type View_ = 'full' | 'preview' | 'off';

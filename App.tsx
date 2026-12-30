@@ -30,7 +30,7 @@ import { Button, FadeIn, Icon, Press, refreshKit, type IconName } from './src/ui
 import { PinGate } from './src/ui/lock';
 import { TERMS } from './src/lib/legal';
 import { TermsScreen } from './src/screens/Terms';
-import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
+import { freshStart, putOnAir, StageProvider, useHold, StageSurface, stopOnAir, useStage } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
 import { applyTheme, C, useLayout } from './src/ui/theme';
@@ -164,6 +164,7 @@ export default function App() {
   );
 }
 function ExitAsk({ onStay }: { onStay: () => void }) {
+  useHold();
   useReturnFocus();
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }]}>

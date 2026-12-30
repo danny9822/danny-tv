@@ -217,6 +217,7 @@ function Playing() {
         {Power ? <Item title="Prilagodi osvježavanje TV-a" note="Glađi pokret na 24 i 50 sličica. TV pri prebacivanju nakratko zacrni sliku"><Pick k="rate" options={[['off', 'Isključeno'], ['movies', 'Samo filmovi'], ['all', 'Filmovi i TV']]} /></Item> : null}
         <Toggle k="showStats" title="Podaci o slici" note="Rezolucija, broj sličica i brzina veze u kutu ekrana" />
         <Item title="Koliko dugo stoji info traka"><Pick k="infoSecs" options={[[3, '3 s'], [5, '5 s'], [10, '10 s']]} /></Item>
+        <Item title="Popis kanala: sam povećaj sliku" note="Kad kanal svira u malom prozoru, a ništa ne stisneš"><Pick k="autoFull" options={[[0, 'Isključeno'], [10, '10 s'], [15, '15 s'], [30, '30 s'], [60, '1 min']]} /></Item>
         <Item title="Tipka gore na kanalu" note="Dolje radi obrnuto, desno vraća na zadnje gledani kanal, lijevo otvara popis"><Pick k="zapUp" options={[[-1, 'Manji broj'], [1, 'Veći broj']]} /></Item>
       </Section>
       <Section title="Titlovi">

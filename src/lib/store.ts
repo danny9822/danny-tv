@@ -26,7 +26,7 @@ export type Settings = {
   // izgled
   accent: string; theme: string; textScale: number; rowSize: number; posterSize: number;
   showNumbers: boolean; showLogos: boolean; showPreview: boolean; showAll: boolean; showRecent: boolean;
-  sort: 'list' | 'name' | 'number'; infoSecs: number; zapUp: 1 | -1;
+  sort: 'list' | 'name' | 'number'; infoSecs: number; autoFull: number; zapUp: 1 | -1;
   startTab: string; hiddenTabs: string[];
   // epg
   epgOffset: number; guideHours: number;
@@ -69,7 +69,7 @@ const DEFAULT: State = {
   ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {}, reminders: [],
   settings: { engine: 'auto', buffer: 'normal', heal: true, showStats: false, rate: 'movies', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
-    showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, zapUp: -1,
+    showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, autoFull: 15, zapUp: -1,
     startTab: 'tv', hiddenTabs: [], epgOffset: 0, guideHours: 2,
     history: true, startLast: true, autoBoot: false, autoWake: false, autoUpdate: true,
     lockSettings: true, lockAdult: true, lockedLists: [], lockedTabs: [], relock: 0,
