@@ -11,10 +11,12 @@ import { Button, Empty, ErrorText, Loading, Pic, Press, RowBox, RowScroll } from
 import { useNav, type PlayRequest } from '../ui/nav';
 import { alpha, bytes, C, clock, useLayout } from '../ui/theme';
 import { Trailer } from '../ui/Trailer';
+import { useRadio } from '../ui/radio';
 
 /** Pozadina s automatskim trailerom; koriste je i Filmovi i detalji naslova. */
 export function Backdrop({ uri, trailer, active, height, mutedOverride }: { uri?: string; trailer?: string; active: boolean; height: number | '100%'; mutedOverride?: boolean }) {
   const { trailers, trailerDelay, trailerSound } = useStore((s) => s.settings);
+  const radio = !!useRadio().on;
   const [show, setShow] = useState<string>();
   const [under, setUnder] = useState<string>();
   const swap = useRef<any>(undefined);
@@ -32,7 +34,7 @@ export function Backdrop({ uri, trailer, active, height, mutedOverride }: { uri?
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, height, aspectRatio: 16 / 9, maxWidth: '100%', backgroundColor: C.bg, overflow: 'hidden' }}>
       {under && under !== uri ? <Image source={{ uri: under }} fadeDuration={0} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
       {uri ? <Image key={uri} source={{ uri }} fadeDuration={220} onLoad={() => { clearTimeout(swap.current); swap.current = setTimeout(() => setUnder(uri), 260); }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      {ever ? <Trailer id={show} muted={mutedOverride ?? !trailerSound} style={StyleSheet.absoluteFill} onEnd={() => setShow(undefined)} /> : null}
+      {ever ? <Trailer id={show} muted={(mutedOverride ?? !trailerSound) || radio} style={StyleSheet.absoluteFill} onEnd={() => setShow(undefined)} /> : null}
       <LinearGradient colors={[C.bg, alpha(C.bg, 0.55), alpha(C.bg, 0)]} locations={[0, 0.25, 0.6]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[alpha(C.bg, 0), C.bg]} locations={[0.6, 1]} style={StyleSheet.absoluteFill} />
     </View>

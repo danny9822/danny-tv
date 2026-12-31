@@ -8,6 +8,7 @@ import { remoteLock, useRemote } from '../platform/tv';
 import { setChan, useStore } from '../lib/store';
 import { Surface, useMatchRate, usePlayback, type Playback } from './playback';
 import { useLayout } from './theme';
+import { stopRadio } from './radio';
 
 /**
  * TV kanal svira na jednom mjestu, ispod svih ekrana. Vodič i puni ekran su prozirni iznad njega,
@@ -21,9 +22,12 @@ const set = (p: Partial<S>) => { s = { ...s, ...p }; subs.forEach((f) => f()); }
 const useS = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => s, () => s);
 
 export function putOnAir(on: OnAir) {
+  stopRadio();
   if (s.on?.ch.id === on.ch.id && s.on.listId === on.listId) return;
   set({ on, quiet: false });
 }
+/** radio preuzima zvuk: TV se gasi i vodič ga ne pali sam */
+export const quietForRadio = () => { start.fresh = false; stopOnAir(); };
 /** gasi prijenos; vodič ga nakon toga ne pali sam */
 export const stopOnAir = () => set({ on: undefined, quiet: true });
 export const wasStopped = () => s.quiet;

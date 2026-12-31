@@ -2,7 +2,16 @@ import { requireOptionalNativeModule } from 'expo';
 
 export type PowerStatus = { overlay: boolean; adminSupported: boolean; admin: boolean };
 export type UpdateState = { state: 'idle' | 'download' | 'confirm' | 'error'; progress: number; error: string };
+export type RadioEvent = { id?: string; state?: 'load' | 'play' | 'pause' | 'error' | 'off'; title?: string; error?: string; slept?: boolean; step?: number };
 type Native = {
+  radioPlay(id: string, name: string, urls: string[], hls: boolean, country: string): void;
+  radioPause(pause: boolean): void;
+  radioStop(): void;
+  /** ms, 0 = bez timera */
+  radioSleep(at: number): void;
+  /** zatamni ekran koliko TV dopušta */
+  dim(on: boolean): void;
+  addListener(event: 'radio', cb: (e: RadioEvent) => void): { remove(): void };
   status(): PowerStatus;
   setAutoStart(boot: boolean, wake: boolean): void;
   openOverlaySettings(): boolean;

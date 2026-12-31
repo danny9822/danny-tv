@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AllDebrid } from '../lib/alldebrid';
 import { REMOTE_PAGE } from '../lib/remotePage';
+import { ownStation } from '../lib/radio';
+import { addOwnRadio } from '../ui/radio';
 import { getState, makeBackup, restoreBackup, useStore } from '../lib/store';
 import { Power } from '../platform/power';
 import { isTV } from '../platform/tv';
@@ -35,6 +37,11 @@ export async function handleRemote(m: any, nav: Nav): Promise<Reply> {
     case 'list': {
       const cfg = await connectList(m);
       return { ok: `Lista ${cfg.name} je spojena.` };
+    }
+    case 'radio': {
+      const st = await ownStation(String(m.name ?? ''), String(m.url ?? ''));
+      addOwnRadio(st);
+      return { ok: `Stanica ${st.name} je dodana u Radio, Moje stanice.` };
     }
     case 'play': {
       const url = String(m.url ?? '').trim();

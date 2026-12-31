@@ -22,15 +22,17 @@ import { DiscoverScreen } from './src/screens/Discover';
 import { GuideScreen } from './src/screens/Guide';
 import { LiveScreen } from './src/screens/Live';
 import { PlayerScreen } from './src/screens/Player';
+import { AddRadioScreen, RadioPlayerScreen, RadioScreen } from './src/screens/Radio';
 import { SearchScreen } from './src/screens/Search';
 import { AddAddonScreen, AddListScreen, EpgPickScreen, GroupsScreen, SettingsScreen } from './src/screens/Settings';
 import { VodTab } from './src/screens/Vod';
 import { handleBack } from './src/ui/back';
 import { Button, FadeIn, Icon, Press, refreshKit, type IconName } from './src/ui/kit';
+import { radioOn, RadioWatch, stopRadio } from './src/ui/radio';
 import { PinGate } from './src/ui/lock';
 import { TERMS } from './src/lib/legal';
 import { TermsScreen } from './src/screens/Terms';
-import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
+import { freshStart, putOnAir, quietForRadio, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
 import { applyTheme, C, useLayout } from './src/ui/theme';
@@ -39,14 +41,15 @@ const TABS: { id: Tab; icon: IconName }[] = [
   { id: 'tv', icon: 'live-tv' },
   { id: 'vod', icon: 'video-library' },
   { id: 'discover', icon: 'theaters' },
+  { id: 'radio', icon: 'radio' },
   { id: 'search', icon: 'search' },
   { id: 'settings', icon: 'settings' },
 ];
 
 /** Ove kartice ostaju složene u pozadini, pa se povratak na njih vidi odmah */
-const KEEP: Tab[] = ['tv', 'vod', 'discover'];
+const KEEP: Tab[] = ['tv', 'vod', 'discover', 'radio'];
 
-const onAir = (r: Route) => { if (r.name === 'live') putOnAir({ ch: r.channels[r.index], provider: r.provider, listId: r.listId }); };
+const onAir = (r: Route) => { if (r.name === 'live') putOnAir({ ch: r.channels[r.index], provider: r.provider, listId: r.listId }); else if (r.name === 'play' || r.name === 'multi') stopRadio(); };
 
 export default function App() {
   const ready = useStore((s) => s.ready);
@@ -66,7 +69,7 @@ export default function App() {
     const t0 = Date.now();
     void hydrate().then(() => {
       const st = getState().settings;
-      setTab(st.startTab as Tab);
+      if (radioOn()) { quietForRadio(); setTab('radio'); } else setTab(st.startTab as Tab);
       if (st.autoUpdate) void checkUpdate();
       if (st.autoWake) Power?.setAutoStart(st.autoBoot, true); // servis se vrati ako ga je TV ugasio
       setTimeout(() => setShown(true), Math.max(0, 1200 - (Date.now() - t0)));
@@ -116,6 +119,7 @@ export default function App() {
   // Drži Natrag: izlazak iz gledanja i gašenje prijenosa, kao u TiviMateu
   const onLongBack = useRef(() => undefined as void);
   onLongBack.current = () => {
+    stopRadio();
     const i = stack.findIndex((x) => ['live', 'multi', 'play'].includes(x.r.name));
     if (i < 0 || stack[i].r.name !== 'play') { stopOnAir(); setStack([]); setTab(st.startTab as Tab); } else setStack((x) => x.slice(0, i));
   };
@@ -157,6 +161,7 @@ export default function App() {
         {stack.map((s, i) => <Layer key={s.key} clear={s.r.name === 'live'} on={i === top && !asleep}>{s.r.name === 'live' || s.r.name === 'play' ? <Screen r={s.r} active={i === top && !asleep} /> : <FadeIn><Screen r={s.r} active={i === top && !asleep} /></FadeIn>}</Layer>)}
         {exit ? <ExitAsk onStay={() => setExit(false)} /> : null}
         <ReminderWatch onSwitch={openChannel} />
+        <RadioWatch />
         {asleep ? <Asleep /> : <SleepWatch />}
       </View>
       </StageProvider>
@@ -172,7 +177,7 @@ function ExitAsk({ onStay }: { onStay: () => void }) {
         <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 }}>Izaći iz aplikacije?</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button autoFocus title="Ostani" onPress={onStay} />
-          <Button title="Izađi" onPress={() => { onStay(); stopOnAir(); BackHandler.exitApp(); }} />
+          <Button title="Izađi" onPress={() => { onStay(); stopRadio(); stopOnAir(); BackHandler.exitApp(); }} />
         </View>
       </FocusGroup>
     </View>
@@ -221,6 +226,7 @@ function TabView({ tab, active, shown }: { tab: Tab; active: boolean; shown: boo
     case 'tv': return <GuideScreen active={active} shown={shown} />;
     case 'vod': return <VodTab />;
     case 'discover': return <DiscoverScreen active={active} />;
+    case 'radio': return <RadioScreen />;
     case 'search': return <SearchScreen />;
     case 'settings': return <SettingsScreen />;
   }
@@ -234,6 +240,8 @@ function Screen({ r, active }: { r: Route; active: boolean }) {
     case 'multi': return <MultiScreen {...r} active={active} />;
     case 'debrid': return <DebridScreen />;
     case 'remote': return <RemoteScreen />;
+    case 'radio': return <RadioPlayerScreen />;
+    case 'addRadio': return <AddRadioScreen />;
     case 'recordings': return <RecordingsScreen />;
     case 'vod': return <VodScreen {...r} active={active} />;
     case 'meta': return <MetaScreen {...r} active={active} />;

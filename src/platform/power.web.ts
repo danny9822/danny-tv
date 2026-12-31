@@ -5,7 +5,16 @@ let up: UpdateState = { state: 'idle', progress: 0, error: '' };
 let canInstall = false;
 let overlay = false;
 let admin = false;
+export type RadioEvent = { id?: string; state?: 'load' | 'play' | 'pause' | 'error' | 'off'; title?: string; error?: string; slept?: boolean; step?: number };
+let radio: RadioEvent = {};
+let radioCb: ((e: RadioEvent) => void) | undefined;
+const tell = (p: RadioEvent) => { radio = { ...radio, ...p }; (window as any).__radio = radio; setTimeout(() => radioCb?.(radio), 0); };
 export const Power = {
+  radioPlay: (id: string, _n: string, urls: string[], _h: boolean, _c: string) => { tell({ id, state: 'load', title: '', error: '' }); setTimeout(() => radio.id === id && tell(/greska/.test(urls[0]) ? { state: 'error', error: 'Stanica trenutačno ne radi.' } : { state: 'play', title: 'Ana Primjer - Pjesma o Dravi' }), 300); },
+  radioPause: (p: boolean) => tell({ state: p ? 'pause' : 'play' }),
+  radioStop: () => { radio = {}; (window as any).__radio = radio; },
+  radioSleep: (at: number) => { (window as any).__radioSleep = at; },
+  dim: (on: boolean) => { (window as any).__dim = on; },
   status: (): PowerStatus => ({ overlay, adminSupported: true, admin }),
   setAutoStart: (_b: boolean, _w: boolean) => undefined,
   openOverlaySettings: () => (overlay = true),
@@ -35,6 +44,6 @@ export const Power = {
   takeRemote: (): string[] => ((window as any).__inbox ?? []).splice(0),
   replyRemote: (id: string, json: string) => { ((window as any).__replies ??= {})[id] = json; },
   stopRemote: () => undefined,
-  addListener: (_e: string, cb: () => void) => { const f = (e: KeyboardEvent) => { if (e.key === 'F9') cb(); }; window.addEventListener('keydown', f); return { remove: () => window.removeEventListener('keydown', f) }; },
+  addListener: (e0: string, cb: (e?: any) => void) => { if (e0 === 'radio') { radioCb = cb; return { remove: () => undefined }; } const f = (e: KeyboardEvent) => { if (e.key === 'F9') cb(); }; window.addEventListener('keydown', f); return { remove: () => window.removeEventListener('keydown', f) }; },
   sleepNow: () => { (window as any).__slept = true; return admin; },
 };

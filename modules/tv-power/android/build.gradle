@@ -11,3 +11,9 @@ android {
     versionName "1.0.0"
   }
 }
+// ista verzija koju koristi react-native-video, inače bi u aplikaciji bile dvije
+def media3 = rootProject.ext.has('media3Version') ? rootProject.ext.get('media3Version') : (project.findProperty('RNVideo_media3Version') ?: '1.8.0')
+dependencies {
+  implementation "androidx.media3:media3-exoplayer:$media3"
+  implementation "androidx.media3:media3-exoplayer-hls:$media3"
+}

@@ -7,11 +7,13 @@ import { Power } from '../platform/power';
 import { useBack } from './back';
 import { Button, Icon, Press } from './kit';
 import type { Option } from './playback';
+import { stopRadio } from './radio';
 import { Text } from './Text';
 import { C, clock, time } from './theme';
 
 export function goToSleep() {
   setAsleep(true);
+  stopRadio();
   // kratka stanka da se slika i zvuk stignu ugasiti prije mirovanja
   setTimeout(() => Power?.sleepNow(), 800);
 }

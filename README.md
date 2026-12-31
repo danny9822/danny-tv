@@ -6,7 +6,7 @@ Player za TV liste, videoteku i dodatke na Google TV-u, iPhoneu i iPadu.
 
 > **Razvijeno za privatnu upotrebu. Nije za prodaju ni preprodaju.**
 >
-> Aplikacija dolazi prazna. Ne sadrži i ne nudi TV kanale, liste, filmove, serije ni račune. Sadržaj dodaje korisnik i sam odgovara za to da ga ima pravo gledati. Autor ne podržava piratstvo i ne odgovara za zlouporabu aplikacije ni za sadržaj koji korisnik doda. Cijeli tekst: [LICENSE](LICENSE).
+> Aplikacija dolazi prazna. Ne sadrži i ne nudi TV kanale, liste, filmove, serije ni račune. Sadržaj dodaje korisnik i sam odgovara za to da ga ima pravo gledati. Autor ne podržava piratstvo i ne odgovara za zlouporabu aplikacije ni za sadržaj koji korisnik doda. Popis radio stanica dolazi iz javnog kataloga Radio Browser. Cijeli tekst: [LICENSE](LICENSE).
 >
 > *For private use only, not for resale. The app ships empty and contains no channels, playlists or media. Users are responsible for the content they add.*
 
@@ -24,6 +24,10 @@ Nova verzija iz istog repozitorija instalira se preko stare i postavke ostaju.
 ## Unos s mobitela ili laptopa
 
 Postavke, Unos s mobitela. Na istoj mreži skeniraj QR kod ili u preglednik upiši adresu i kod s TV-a. Tamo dodaješ liste, dodatke i linkove te spremaš ili vraćaš sigurnosnu kopiju (u njoj su i lozinke).
+
+## Radio
+
+Stanice dolaze iz otvorenog kataloga [Radio Browser](https://www.radio-browser.info), a zvuk ide izravno od stanice. Vlastite linkove dodaješ u Radio, Moje stanice ili s mobitela. OK pušta stanicu, još jednom otvara veliki prikaz, a držanje OK stavlja je u favorite. Radio svira i kad tipkom Home odeš u drugu aplikaciju, a „Ugasi sliku” zatamni ekran.
 
 ## Ažuriranje
 
