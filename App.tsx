@@ -10,7 +10,7 @@ import { ScheduleScreen } from './src/screens/Schedule';
 import { isUnlocked, lock, setAsleep, session, useSession } from './src/lib/session';
 import { getState, hydrate, isListLocked, save, setState, useStore, type Reminder } from './src/lib/store';
 import { FocusMemoryCtx, useLayerFocus, useReturnFocus, useTabFocus } from './src/platform/focus';
-import { FocusGroup, FocusLayer, isTV } from './src/platform/tv';
+import { FocusGroup, FocusLayer, isTV, useModalOpen, useRemoteLock } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
 import { RecordingsScreen } from './src/screens/Recordings';
@@ -30,7 +30,7 @@ import { Button, FadeIn, Icon, Press, refreshKit, type IconName } from './src/ui
 import { PinGate } from './src/ui/lock';
 import { TERMS } from './src/lib/legal';
 import { TermsScreen } from './src/screens/Terms';
-import { freshStart, putOnAir, StageProvider, useHold, StageSurface, stopOnAir, useStage } from './src/ui/stage';
+import { freshStart, putOnAir, StageProvider, StageSurface, stopOnAir, useStage } from './src/ui/stage';
 import { Asleep, SleepWatch } from './src/ui/sleep';
 import { NavCtx, TAB_NAMES, type Nav, type Route, type Tab } from './src/ui/nav';
 import { applyTheme, C, useLayout } from './src/ui/theme';
@@ -164,7 +164,7 @@ export default function App() {
   );
 }
 function ExitAsk({ onStay }: { onStay: () => void }) {
-  useHold();
+  useRemoteLock();
   useReturnFocus();
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }]}>
@@ -202,11 +202,12 @@ function Splash() {
   );
 }
 function Layer({ on, clear, under, children }: { on: boolean; clear?: boolean; under?: boolean; children: React.ReactNode }) {
-  const mem = useLayerFocus(on);
+  const free = !useModalOpen() && on;
+  const mem = useLayerFocus(free);
   const { moving } = useStage();
   return (
     <FocusMemoryCtx.Provider value={mem}>
-      <FocusLayer on={on} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && !(under && moving) && { display: 'none' }, clear && !under && moving && { zIndex: 2 }]}>{children}</FocusLayer>
+      <FocusLayer on={free} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && !(under && moving) && { display: 'none' }, clear && !under && moving && { zIndex: 2 }]}>{children}</FocusLayer>
     </FocusMemoryCtx.Provider>
   );
 }

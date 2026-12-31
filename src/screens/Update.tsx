@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import build from '../build.json';
 import { setState, useStore } from '../lib/store';
 import { latestRelease, newer, type Release } from '../lib/update';
 import { Power, type UpdateState } from '../platform/power';
-import { FocusGroup, isTV } from '../platform/tv';
+import { FocusGroup, isTV, useRemoteLock } from '../platform/tv';
+import { useBack } from '../ui/back';
 import { Button, ErrorText } from '../ui/kit';
 import { useNav } from '../ui/nav';
 import { Text } from '../ui/Text';
@@ -32,17 +33,23 @@ export async function checkUpdate(force = false) {
 /** Obavijest na početnom ekranu; tijekom gledanja ne smeta */
 export function UpdateCard() {
   const u = useUpdate();
+  return u.next && u.later !== u.next.version ? <Ask version={u.next.version} /> : null;
+}
+function Ask({ version }: { version: string }) {
   const nav = useNav();
-  if (!u.next || u.later === u.next.version) return null;
-  const later = () => set({ later: u.next!.version });
+  useRemoteLock();
+  const hide = () => set({ later: version });
+  useBack(() => { hide(); return true; });
   return (
-    <FocusGroup style={{ position: 'absolute', right: 20, bottom: 20, width: 320, maxWidth: '90%', padding: 14, borderRadius: 12, backgroundColor: C.raised, borderWidth: 1, borderColor: C.line }}>
-      <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>Stigla je verzija {u.next.version}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-        <Button small primary title="Pogledaj" onPress={() => { later(); openPage('update'); nav.goTab('settings'); }} />
-        <Button small title="Kasnije" onPress={later} />
-      </View>
-    </FocusGroup>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }]}>
+      <FocusGroup trap style={{ padding: 22, borderRadius: 12, backgroundColor: C.raised, alignItems: 'center' }}>
+        <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 }}>Stigla je verzija {version}</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button primary autoFocus title="Pogledaj" onPress={() => { hide(); openPage('update'); nav.goTab('settings'); }} />
+          <Button title="Kasnije" onPress={hide} />
+        </View>
+      </FocusGroup>
+    </View>
   );
 }
 
@@ -78,7 +85,7 @@ export function UpdatePage() {
               {!busy ? (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
                   {allowed ? <Button primary autoFocus={isTV} icon="system-update" title={st.state === 'confirm' ? 'Pokušaj ponovno' : 'Ažuriraj'} onPress={() => { Power!.startUpdate(u.next!.url); setSt(Power!.updateState()); }} />
-                    : <Button primary icon="open-in-new" title="Dopusti instalaciju" onPress={() => { Power!.openInstallSettings(); setAllowed(Power!.canInstall()); }} />}
+                    : <Button primary autoFocus={isTV} icon="open-in-new" title="Dopusti instalaciju" onPress={() => { Power!.openInstallSettings(); setAllowed(Power!.canInstall()); }} />}
                 </View>
               ) : null}
               {!allowed ? <Text style={{ color: C.faint, fontSize: 12, marginTop: 8 }}>Samo prvi put: TV traži da dopustiš Danny TV-u instaliranje aplikacija.</Text> : null}

@@ -4,7 +4,7 @@ import { arm, dropReminder, takeDue } from '../lib/reminders';
 import { useSession } from '../lib/session';
 import type { Reminder } from '../lib/store';
 import { useReturnFocus } from '../platform/focus';
-import { FocusGroup, remoteLock } from '../platform/tv';
+import { FocusGroup, useRemoteLock } from '../platform/tv';
 import { useBack } from './back';
 import { useNow } from './hooks';
 import { Button } from './kit';
@@ -34,7 +34,7 @@ function Card({ r, go, close }: { r: Reminder; go: () => void; close: () => void
   const now = useNow(1000);
   const [until] = useState(() => Math.max(r.start, Date.now() + 10e3)); // i kad kasnimo, ostavi vremena za odustajanje
   const left = Math.max(0, Math.ceil((until - now) / 1000));
-  useEffect(() => { remoteLock.on = true; return () => { remoteLock.on = false; }; }, []);
+  useRemoteLock();
   useEffect(() => { if (r.mode === 'switch') { if (now >= until) go(); } else if (now > until + 60e3) close(); }, [now]);
   return (
     <FocusGroup trap style={{ position: 'absolute', right: 24, top: 24, width: 380, maxWidth: '92%', padding: 16, borderRadius: 14, backgroundColor: C.raised, borderWidth: 1, borderColor: C.line }}>

@@ -36,9 +36,6 @@ export function usePreviewSlot(shown: boolean) { useEffect(() => { if (!shown) r
 /** Vanjski player preuzima kanal: naš pušta vezu dok se korisnik ne vrati */
 export const lend = (away: boolean) => set({ away });
 
-/** Dok je preko vodiča otvoreno pitanje za izlaz, slika se ne smije sama povećati */
-const holds = { n: 0 };
-export function useHold() { useEffect(() => { holds.n++; return () => void holds.n--; }, []); }
 /**
  * Slika iz malog prozora sama ide na cijeli ekran nakon secs sekundi bez pritiska tipke.
  * Samo dok prijenos stvarno teče: bez kanala, uz učitavanje, grešku ili pauzu ne radi ništa.
@@ -55,7 +52,7 @@ export function useAutoFull(on: boolean, secs: number, go: () => void) {
     if (!ready) return;
     const t = setInterval(() => {
       const now = Date.now();
-      if (holds.n || remoteLock.on) return touch();
+      if (remoteLock.on) return touch();
       const i = r.current.info.current;
       if (now - last.current < secs * 1000 || i.pos < 0 || now - Math.max(i.moved, i.drawn) > 3000) return;
       touch();

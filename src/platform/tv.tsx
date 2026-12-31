@@ -1,5 +1,7 @@
 import React, { createContext, useContext } from 'react';
 import { Platform, TVFocusGuideView, useTVEventHandler, View, type ViewProps } from 'react-native';
+import { remoteLock } from './modal';
+export { remoteLock, useModalOpen, useRemoteLock } from './modal';
 
 export const isTV = Platform.isTV;
 
@@ -29,9 +31,6 @@ export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
   if (!isTV) return <View {...props} />;
   return <View {...props} collapsable={false} {...({ tvFocusable: on } as any)} />;
 }
-
-/** Dok je preko svega otvoreno pitanje, ekrani ispod ne smiju reagirati na tipke */
-export const remoteLock = { on: false };
 
 /**
  * Tipke daljinskog. Android TV običnu tipku javi tek kad se pusti (action 1), a dugi pritisak
