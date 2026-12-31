@@ -1,6 +1,8 @@
 // Web verzija služi samo za razvoj i provjeru sučelja: strelice na tipkovnici glume daljinski.
 import React from 'react';
 import { View, type ViewProps } from 'react-native';
+import { remoteLock } from './modal';
+export { remoteLock, useModalOpen, useRemoteLock } from './modal';
 
 export const isTV = !/phone/.test(location.search);
 
@@ -17,12 +19,6 @@ export function FocusGroup({ trap, target, ...p }: ViewProps & { trap?: boolean;
 }
 export const FocusLayer = ({ on, ...p }: ViewProps & { on: boolean }) => <View {...p} {...data(on ? {} : { blocked: '1' })} />;
 
-/** Dok je preko svega otvoreno pitanje, ekrani ispod ne smiju reagirati na tipke */
-export const remoteLock = { n: 0, get on() { return this.n > 0; } };
-/** Za svaki prozorčić preko ekrana. Popusti malo kasnije, da tipka koja ga je zatvorila ne stigne do ekrana ispod */
-export function useRemoteLock() {
-  React.useEffect(() => { remoteLock.n++; return () => { setTimeout(() => { remoteLock.n--; }, 150); }; }, []);
-}
 const KEYS: Record<string, string> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select' };
 const subs = new Set<(k: string, up: boolean) => void>();
 

@@ -1,10 +1,9 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import build from '../build.json';
 import { setState, useStore } from '../lib/store';
 import { latestRelease, newer, type Release } from '../lib/update';
 import { Power, type UpdateState } from '../platform/power';
-import { anywhere, focusView } from '../platform/focus';
 import { FocusGroup, isTV, useRemoteLock } from '../platform/tv';
 import { useBack } from '../ui/back';
 import { Button, ErrorText } from '../ui/kit';
@@ -39,18 +38,16 @@ export function UpdateCard() {
 }
 function Ask({ version }: { version: string }) {
   const nav = useNav();
-  const before = useRef(anywhere.last).current;
   useRemoteLock();
   const hide = () => set({ later: version });
-  const later = () => { hide(); setTimeout(() => focusView(before), 80); };
-  useBack(() => { later(); return true; });
+  useBack(() => { hide(); return true; });
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }]}>
       <FocusGroup trap style={{ padding: 22, borderRadius: 12, backgroundColor: C.raised, alignItems: 'center' }}>
         <Text style={{ color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 }}>Stigla je verzija {version}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button primary autoFocus title="Pogledaj" onPress={() => { hide(); openPage('update'); nav.goTab('settings'); }} />
-          <Button title="Kasnije" onPress={later} />
+          <Button title="Kasnije" onPress={hide} />
         </View>
       </FocusGroup>
     </View>
@@ -89,7 +86,7 @@ export function UpdatePage() {
               {!busy ? (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
                   {allowed ? <Button primary autoFocus={isTV} icon="system-update" title={st.state === 'confirm' ? 'Pokušaj ponovno' : 'Ažuriraj'} onPress={() => { Power!.startUpdate(u.next!.url); setSt(Power!.updateState()); }} />
-                    : <Button primary icon="open-in-new" title="Dopusti instalaciju" onPress={() => { Power!.openInstallSettings(); setAllowed(Power!.canInstall()); }} />}
+                    : <Button primary autoFocus={isTV} icon="open-in-new" title="Dopusti instalaciju" onPress={() => { Power!.openInstallSettings(); setAllowed(Power!.canInstall()); }} />}
                 </View>
               ) : null}
               {!allowed ? <Text style={{ color: C.faint, fontSize: 12, marginTop: 8 }}>Samo prvi put: TV traži da dopustiš Danny TV-u instaliranje aplikacija.</Text> : null}

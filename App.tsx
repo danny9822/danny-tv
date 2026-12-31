@@ -10,7 +10,7 @@ import { ScheduleScreen } from './src/screens/Schedule';
 import { isUnlocked, lock, setAsleep, session, useSession } from './src/lib/session';
 import { getState, hydrate, isListLocked, save, setState, useStore, type Reminder } from './src/lib/store';
 import { FocusMemoryCtx, useLayerFocus, useReturnFocus, useTabFocus } from './src/platform/focus';
-import { FocusGroup, FocusLayer, isTV, useRemoteLock } from './src/platform/tv';
+import { FocusGroup, FocusLayer, isTV, useModalOpen, useRemoteLock } from './src/platform/tv';
 import { CatchupScreen } from './src/screens/Catchup';
 import { MultiScreen } from './src/screens/Multi';
 import { RecordingsScreen } from './src/screens/Recordings';
@@ -202,11 +202,12 @@ function Splash() {
   );
 }
 function Layer({ on, clear, under, children }: { on: boolean; clear?: boolean; under?: boolean; children: React.ReactNode }) {
-  const mem = useLayerFocus(on);
+  const free = !useModalOpen() && on;
+  const mem = useLayerFocus(free);
   const { moving } = useStage();
   return (
     <FocusMemoryCtx.Provider value={mem}>
-      <FocusLayer on={on} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && !(under && moving) && { display: 'none' }, clear && !under && moving && { zIndex: 2 }]}>{children}</FocusLayer>
+      <FocusLayer on={free} style={[StyleSheet.absoluteFill, !clear && { backgroundColor: C.bg }, !on && !(under && moving) && { display: 'none' }, clear && !under && moving && { zIndex: 2 }]}>{children}</FocusLayer>
     </FocusMemoryCtx.Provider>
   );
 }
