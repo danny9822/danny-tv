@@ -31,7 +31,11 @@ export function FocusLayer({ on, ...props }: ViewProps & { on: boolean }) {
 }
 
 /** Dok je preko svega otvoreno pitanje, ekrani ispod ne smiju reagirati na tipke */
-export const remoteLock = { on: false };
+export const remoteLock = { n: 0, get on() { return this.n > 0; } };
+/** Za svaki prozorčić preko ekrana. Popusti malo kasnije, da tipka koja ga je zatvorila ne stigne do ekrana ispod */
+export function useRemoteLock() {
+  React.useEffect(() => { remoteLock.n++; return () => { setTimeout(() => { remoteLock.n--; }, 150); }; }, []);
+}
 
 /**
  * Tipke daljinskog. Android TV običnu tipku javi tek kad se pusti (action 1), a dugi pritisak

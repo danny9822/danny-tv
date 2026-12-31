@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { addSleep, session, setAsleep, setSleep, useSession, type Sleep } from '../lib/session';
 import { useReturnFocus } from '../platform/focus';
-import { FocusGroup } from '../platform/tv';
+import { FocusGroup, useRemoteLock } from '../platform/tv';
 import { Power } from '../platform/power';
 import { useBack } from './back';
 import { Button, Icon, Press } from './kit';
@@ -53,6 +53,7 @@ export function SleepWatch() {
 }
 function Countdown({ left }: { left: number }) {
   useReturnFocus();
+  useRemoteLock();
   useBack(() => { setSleep(undefined); return true; });
   return (
     <FocusGroup trap style={{ position: 'absolute', right: 24, top: 24, width: 330, maxWidth: '90%', padding: 16, borderRadius: 12, backgroundColor: C.panel, borderWidth: 1, borderColor: C.line }}>

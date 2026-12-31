@@ -130,7 +130,7 @@ function Guide({ cfg, provider, active, shown }: { cfg: ListConfig; provider: Tv
   const skip = useRef(false);
   const land = useCallback((c: Channel) => { touch(); if (zone.current === 'grupe') skip.current = true; zone.current = 'kanali'; setFocus(c); }, []);
   useRemote((k, up) => {
-    if (up || !active || menu) return;
+    if (up || !active || menu || ext) return;
     const fresh = skip.current;
     skip.current = false;
     const c = spot.get();
