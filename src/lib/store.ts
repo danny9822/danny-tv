@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { getSecure, setSecure } from '../platform/secure';
 import type { Addon } from './addons';
+import type { Station } from './radio';
 import { type ListConfig, type VodItem } from './types';
 import { isUnlocked } from './session';
 import type { ListPrefs } from './visibility';
@@ -59,6 +60,7 @@ export type State = {
   engines: Record<string, 'exo' | 'vlc'>;
   chan: Record<string, ChannelPrefs>;
   reminders: Reminder[];
+  radioFavs: Station[]; radioOwn: Station[]; radioRecent: Station[];
   pin?: string;
   /** broj prihvaćene verzije uvjeta */
   terms?: number;
@@ -66,7 +68,7 @@ export type State = {
 };
 
 const DEFAULT: State = {
-  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {}, reminders: [],
+  ready: false, lists: [], addons: [], favChannels: {}, favVod: {}, library: [], progress: [], lastChannel: {}, prevChannel: {}, recent: {}, listPrefs: {}, multi: {}, engines: {}, chan: {}, reminders: [], radioFavs: [], radioOwn: [], radioRecent: [],
   settings: { engine: 'auto', buffer: 'normal', heal: true, showStats: false, rate: 'movies', trailers: true, trailerSound: true, trailerDelay: 1.5, subSize: 1, autoSubs: true,
     accent: 'orange', theme: 'dark', textScale: 1, rowSize: 42, posterSize: 98,
     showNumbers: true, showLogos: true, showPreview: true, showAll: true, showRecent: true, sort: 'list', infoSecs: 5, autoFull: 15, zapUp: -1,
@@ -166,7 +168,7 @@ export function removeList(id: string) {
 }
 export const isListLocked = (id: string) => !!state.pin && !isUnlocked() && state.settings.lockedLists.includes(id);
 
-const BACKUP = ['lists', 'activeList', 'addons', 'debridKey', 'favChannels', 'favVod', 'library', 'progress', 'recent', 'lastChannel', 'listPrefs', 'multi', 'engines', 'chan', 'settings'] as const;
+const BACKUP = ['lists', 'activeList', 'addons', 'debridKey', 'favChannels', 'favVod', 'library', 'progress', 'recent', 'lastChannel', 'listPrefs', 'multi', 'engines', 'chan', 'radioFavs', 'radioOwn', 'radioRecent', 'settings'] as const;
 /** Sve osim PIN-a. Sadrži i lozinke lista, pa korisnik mora čuvati datoteku. */
 export const makeBackup = () => JSON.stringify({ app: 'danny-tv', v: 1, data: Object.fromEntries(BACKUP.map((k) => [k, state[k]])) });
 export function restoreBackup(b: any) {

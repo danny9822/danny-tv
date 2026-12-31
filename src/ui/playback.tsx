@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { useKeepAwake } from 'expo-keep-awake';
 import { getState, setChan, setState, useStore, type ChannelPrefs } from '../lib/store';
 import type { Playable } from '../lib/types';
 import { useReturnFocus } from '../platform/focus';
@@ -179,7 +178,7 @@ export function Surface({ pb, engineRef, paused, muted, fit, live, shared, start
   );
 }
 
-export const KeepAwake = () => { useKeepAwake(); return null; };
+export { KeepAwake } from './awake';
 
 export type Option = { key: string; label: string; note?: string; on?: boolean; icon?: IconName; img?: string; act: () => void };
 /** Bočni izbornik u playeru (titlovi, zvuk, player) */

@@ -24,6 +24,10 @@ class TvPowerModule : Module() {
     @Volatile var foreground = false
     private var instance: WeakReference<TvPowerModule>? = null
 
+    fun emitRadio(data: Map<String, Any?>) {
+      instance?.get()?.sendEvent("radio", data)
+    }
+
     fun emitLongBack(): Boolean {
       val module = instance?.get() ?: return false
       module.sendEvent("longBack")
@@ -80,7 +84,7 @@ class TvPowerModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("TvPower")
 
-    Events("longBack")
+    Events("longBack", "radio")
 
     OnCreate {
       instance = WeakReference(this@TvPowerModule)
@@ -228,6 +232,26 @@ class TvPowerModule : Module() {
     Function("stopShift") {
       shift?.stop()
       shift = null
+      Unit
+    }
+
+    Function("radioPlay") { id: String, name: String, urls: List<String>, hls: Boolean, country: String ->
+      RadioService.play(context, RadioService.Spec(id, name, urls, hls, country))
+    }
+
+    Function("radioPause") { pause: Boolean -> RadioService.pause(pause) }
+
+    Function("radioStop") { RadioService.stop() }
+
+    Function("radioSleep") { at: Double -> RadioService.sleepAt(at.toLong()) }
+
+    Function("dim") { on: Boolean ->
+      val activity = appContext.currentActivity
+      activity?.runOnUiThread {
+        val a = activity.window.attributes
+        a.screenBrightness = if (on) 0f else -1f
+        activity.window.attributes = a
+      }
       Unit
     }
 

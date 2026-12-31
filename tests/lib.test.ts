@@ -212,3 +212,14 @@ test('EPG: raspakiravanje u komadima daje isto', async () => {
   const out = await gunzip(new Uint8Array(zlib.gzipSync(Buffer.from(text))));
   assert.equal(new TextDecoder().decode(out), text);
 });
+
+test('Radio: pjesma, playliste i čišćenje kataloga', async () => {
+  const { splitSong, firstLink, toStation, unique } = await import('../src/lib/radio');
+  assert.deepEqual(splitSong('Ana  Primjer - Pjesma - uživo'), { artist: 'Ana Primjer', title: 'Pjesma - uživo' });
+  assert.deepEqual([splitSong(' - '), splitSong('Radio X', 'radio x'), splitSong('Vijesti')], [{}, {}, { title: 'Vijesti' }]);
+  assert.equal(firstLink('[playlist]\nFile1=http://a.hr:8000/live\nTitle1=A'), 'http://a.hr:8000/live');
+  assert.equal(firstLink('#EXTM3U\n#EXTINF:-1,A\nhttps://a.hr/s.mp3\n'), 'https://a.hr/s.mp3');
+  const r = (id: string, url: string) => toStation({ stationuuid: id, name: ' Radio  A ', url, url_resolved: url, favicon: 'null', codec: 'UNKNOWN', bitrate: 0, countrycode: 'HR', hls: 0 });
+  assert.deepEqual(r('1', 'http://a/x'), { id: '1', name: 'Radio A', url: 'http://a/x', country: 'HR', tags: undefined, codec: undefined, bitrate: undefined });
+  assert.deepEqual(unique([r('1', 'http://a/x'), r('2', 'https://A/x/'), r('3', 'http://a/y')]).map((s) => s.id), ['1', '3']);
+});
