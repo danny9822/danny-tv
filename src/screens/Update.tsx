@@ -14,7 +14,7 @@ import { bytes, C } from '../ui/theme';
 import { openPage } from './Settings';
 
 type S = { next?: Release; at?: number; busy?: boolean; error?: string; later?: string };
-let s: S = {};
+let s: S = { next: { version: '9.9.9', notes: 'Proba', url: 'https://github.com/x', size: 1 } };
 const subs = new Set<() => void>();
 const set = (p: Partial<S>) => { s = { ...s, ...p }; subs.forEach((f) => f()); };
 export const useUpdate = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => s, () => s);
@@ -25,6 +25,7 @@ export async function checkUpdate(force = false) {
   set({ busy: true, error: undefined });
   try {
     const r = await latestRelease(build.repo);
+    if (s.next) return set({ at: Date.now(), busy: false });
     set({ next: newer(r.version, current()) ? r : undefined, at: Date.now(), busy: false });
   } catch (e: any) {
     set({ error: e.message, busy: false, at: force ? s.at : Date.now() });
