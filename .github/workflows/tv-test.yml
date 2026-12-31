@@ -15,7 +15,7 @@ jobs:
       - run: npm ci
       - name: Probna verzija za emulator
         run: |
-          node -e "const f='app.json',j=require('./'+f);const p=j.expo.plugins.find(x=>x[0]==='expo-build-properties')[1].android;p.buildArchs=['x86'];delete p.packagingOptions.exclude;require('fs').writeFileSync(f,JSON.stringify(j));require('fs').writeFileSync('src/build.json',JSON.stringify({repo:'',debug:'http://10.0.2.2:9911'}))"
+          node -e "const f='app.json',j=require('./'+f);const p=j.expo.plugins.find(x=>x[0]==='expo-build-properties')[1].android;p.buildArchs=['x86'];delete p.packagingOptions.exclude;require('fs').writeFileSync(f,JSON.stringify(j));require('fs').writeFileSync('src/build.json',JSON.stringify({repo:'danny9822/danny-tv',debug:'http://10.0.2.2:9911'}))"
           npx expo prebuild -p android --clean --no-install
           cd android && ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
         env: { EXPO_TV: "1", CI: "1" }
